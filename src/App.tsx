@@ -4,7 +4,7 @@ import ForgotPassword from './pages/auth/ForgotPassword';
 import VerifyCode from './pages/auth/VerifyCode';
 import ResetPassword from './pages/auth/ResetPassword';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import LogoutButton from './components/common/LogoutButton';
+import PortalLayout from './layouts/PortalLayout';
 
 function App() {
     return (
@@ -20,35 +20,21 @@ function App() {
 
             {/* Teacher portal */}
             <Route element={<ProtectedRoute role="teacher" />}>
-                <Route
-                    path="/teacher/exams"
-                    element={
-                        <>
-                            <h1>Teacher Exams</h1>
-                            <LogoutButton />
-                        </>
-                    }
-                />
-
-                <Route path="/teacher/exams/:examId" element={<h1>Exam Details</h1>} />
-                <Route path="/teacher/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
-                <Route path="/teacher/exams/:examId/questions/:questionId/students/:studentId" element={<h1>Exam Correction</h1>} />
+                <Route element={<PortalLayout />}>
+                    <Route path="/teacher/exams" element={<h1>My exams</h1>} />
+                    <Route path="/teacher/exams/:examId" element={<h1>Exam Details</h1>} />
+                    <Route path="/teacher/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
+                    <Route path="/teacher/exams/:examId/questions/:questionId/students/:studentId" element={<h1>Exam Correction</h1>} />
+                </Route>
             </Route>
 
             {/* Student portal */}
             <Route element={<ProtectedRoute role="student" />}>
-                <Route
-                    path="/student/exams"
-                    element={
-                        <>
-                            <h1>Student Exams</h1>
-                            <LogoutButton />
-                        </>
-                    }
-                />
-
-                <Route path="/student/exams/:examId" element={<h1>Exam Details</h1>} />
-                <Route path="/student/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
+                <Route element={<PortalLayout />}>
+                    <Route path="/student/exams" element={<h1>My exams</h1>} />
+                    <Route path="/student/exams/:examId" element={<h1>Exam Details</h1>} />
+                    <Route path="/student/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
+                </Route>
             </Route>
 
             {/* Not found */}
