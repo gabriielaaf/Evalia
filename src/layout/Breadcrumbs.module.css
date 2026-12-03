@@ -1,0 +1,32 @@
+.navigation {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    list-style: none;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+}
+
+.item a:hover {
+    color: var(--color-brand);
+    text-decoration: underline;
+}
+
+.item svg {
+    flex-shrink: 0;
+}
+
+.item [aria-current='page'] {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-medium);
+}
