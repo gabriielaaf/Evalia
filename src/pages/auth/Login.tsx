@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Mail, LockKeyhole, Eye, EyeOff, ArrowRight, ShieldCheck, FileCheck, ChartNoAxesCombined } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getDashboardPath } from '../../utils/auth';
 import Logo from '../../components/common/Logo/Logo';
@@ -34,82 +34,64 @@ function Login() {
     }
 
     return (
-        <main className={styles.page}>
-            <aside className={styles.presentation}>
-                <span className={styles.eyebrow}>
-                    NATIONAL EXAM ASSESSMENT
-                </span>
+        <div className={styles.page}>
+            <header className={styles.header}>
+                <Logo size="large" />
 
-                <div className={styles.presentationContent}>
+                <span className={styles.headerDivider} aria-hidden="true" />
+
+                <span className={styles.platform}>
+                    National Exam Assessment Platform
+                </span>
+            </header>
+
+            <main className={styles.main}>
+                <section className={styles.introduction}>
+                    <span className={styles.accent} aria-hidden="true" />
+
                     <h1>
-                        A better way to
+                        National exams.
                         <br />
-                        evaluate education.
+                        An efficient and
+                        <br />
+                        fair assessment.
                     </h1>
 
-                    <p className={styles.description}>
-                        A unified digital experience for exam correction,
-                        assessment and student feedback.
+                    <p>
+                        Access, assess and consult national exam
+                        results in a single platform.
                     </p>
+                </section>
 
-                    <div className={styles.features}>
-                        <div className={styles.feature}>
-                            <FileCheck size={24} />
-
-                            <div>
-                                <h3>Simplified assessment</h3>
-                                <p>A more efficient exam correction process.</p>
-                            </div>
-                        </div>
-
-                        <div className={styles.feature}>
-                            <ChartNoAxesCombined size={24} />
-
-                            <div>
-                                <h3>Transparent results</h3>
-                                <p>Clear grades and meaningful feedback.</p>
-                            </div>
-                        </div>
-
-                        <div className={styles.feature}>
-                            <ShieldCheck size={24} />
-
-                            <div>
-                                <h3>Built around people</h3>
-                                <p>Designed for teachers and students.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <span className={styles.presentationFooter}>
-                    Digital assessment, made simple.
-                </span>
-            </aside>
-
-            <section className={styles.authentication}>
-                <div className={styles.formContainer}>
-                    <Logo size="large" />
-
+                <section
+                    className={styles.card}
+                    aria-labelledby="login-title"
+                >
                     <div className={styles.heading}>
-                        <h1>Welcome back</h1>
-                        <p>Enter your credentials to access your account.</p>
+                        <span className={styles.eyebrow}>
+                            Exam services
+                        </span>
+
+                        <h2 id="login-title">
+                            Sign in to Evalia
+                        </h2>
+
+                        <p>
+                            Use your institutional account to continue.
+                        </p>
                     </div>
 
                     <form className={styles.form} onSubmit={handleSubmit}>
                         {error && (
-                            <Alert variant="error">
-                                {error}
-                            </Alert>
+                            <Alert variant="error">{error}</Alert>
                         )}
 
                         <Input
-                            label="Email address"
+                            label="Institutional email"
                             type="email"
                             name="email"
-                            placeholder="Enter your email"
+                            placeholder="name@school.pt"
                             autoComplete="username"
-                            icon={<Mail size={18} />}
                             value={email}
                             onChange={event => {
                                 setEmail(event.target.value);
@@ -124,7 +106,6 @@ function Login() {
                             name="password"
                             placeholder="Enter your password"
                             autoComplete="current-password"
-                            icon={<LockKeyhole size={18} />}
                             value={password}
                             onChange={event => {
                                 setPassword(event.target.value);
@@ -134,44 +115,49 @@ function Login() {
                                 <button
                                     type="button"
                                     className={styles.passwordToggle}
-                                    onClick={() => setShowPassword(!showPassword)}
+                                    onClick={() => setShowPassword(previous => !previous)}
                                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                                 >
                                     {showPassword
-                                        ? <EyeOff size={18} />
-                                        : <Eye size={18} />
+                                        ? <EyeOff size={19} />
+                                        : <Eye size={19} />
                                     }
                                 </button>
                             }
                             required
                         />
 
-                        <div className={styles.formOptions}>
-                            <Link
-                                to="/forgot-password"
-                                className={styles.forgotPassword}
-                            >
-                                Forgot password?
-                            </Link>
-                        </div>
+                        <Link
+                            to="/forgot-password"
+                            className={styles.forgotPassword}
+                        >
+                            Forgot your password?
+                        </Link>
 
-                        <Button type="submit" size="large" fullWidth>
+                        <Button
+                            type="submit"
+                            size="large"
+                            fullWidth
+                            className={styles.submitButton}
+                        >
                             Sign in
-                            <ArrowRight size={18} />
                         </Button>
                     </form>
 
-                    <p className={styles.help}>
-                        Having trouble signing in? Contact your institution.
-                    </p>
-                </div>
+                    <div className={styles.support}>
+                        <h3>Need help accessing your account?</h3>
 
-                <footer className={styles.footer}>
-                    © {new Date().getFullYear()} Evalia
-                    <span>Academic prototype</span>
-                </footer>
-            </section>
-        </main>
+                        <p>
+                            Please contact your educational institution.
+                        </p>
+                    </div>
+                </section>
+            </main>
+
+            <footer className={styles.footer}>
+                <span>© {new Date().getFullYear()} Evalia</span>
+            </footer>
+        </div>
     );
 }
 
