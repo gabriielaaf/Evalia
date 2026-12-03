@@ -4,6 +4,7 @@ import type { Exam, Correction } from '../types/exam';
 import { ExamContext } from './ExamContext';
 import { useAuth } from '../hooks/useAuth';
 import { loadExams, saveExams } from '../utils/examStorage';
+import { getPublicationBlockReason } from '../utils/examPublication';
 
 interface ExamProviderProps {
     children: ReactNode;
@@ -12,6 +13,16 @@ interface ExamProviderProps {
 function ExamProvider({ children }: ExamProviderProps) {
     const { user } = useAuth();
     const [exams, setExams] = useState<Exam[]>(loadExams);
+
+    function persistExams(updatedExams: Exam[]): boolean {
+        try {
+            saveExams(updatedExams);
+            setExams(updatedExams);
+            return true;
+        } catch {
+            return false;
+        }
+    }
 
     function submitCorrection(
         examId: number,
@@ -38,12 +49,18 @@ function ExamProvider({ children }: ExamProviderProps) {
 
         const validCriterionIds = [...new Set(selectedCriterionIds)];
 
-        if (validCriterionIds.some(id => !question.criteria.some(item => item.id === id))) {
+        if (
+            validCriterionIds.some(id =>
+                !question.criteria.some(item => item.id === id)
+            )
+        ) {
             return false;
         }
 
         const awardedPoints = question.criteria
-            .filter(criterion => validCriterionIds.includes(criterion.id))
+            .filter(criterion =>
+                validCriterionIds.includes(criterion.id)
+            )
             .reduce((total, criterion) => total + criterion.points, 0);
 
         if (
@@ -92,17 +109,44 @@ function ExamProvider({ children }: ExamProviderProps) {
                 }
         );
 
-        try {
-            saveExams(updatedExams);
-            setExams(updatedExams);
-            return true;
-        } catch {
+        return persistExams(updatedExams);
+    }
+
+    function publishResults(examId: number): boolean {
+        const exam = exams.find(item => item.id === examId);
+
+        if (
+            !exam ||
+            user?.role !== 'teacher' ||
+            exam.teacherId !== user.id
+        ) {
             return false;
         }
+
+        if (getPublicationBlockReason(exam) !== null) {
+            return false;
+        }
+
+        const updatedExams = exams.map(item =>
+            item.id === examId
+                ? {
+                    ...item,
+                    resultsPublished: true,
+                }
+                : item
+        );
+
+        return persistExams(updatedExams);
     }
 
     return (
-        <ExamContext.Provider value={{ exams, submitCorrection }}>
+        <ExamContext.Provider
+            value={{
+                exams,
+                submitCorrection,
+                publishResults,
+            }}
+        >
             {children}
         </ExamContext.Provider>
     );

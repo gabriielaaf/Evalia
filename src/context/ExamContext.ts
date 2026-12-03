@@ -3,6 +3,7 @@ import type { Exam } from '../types/exam';
 
 export interface ExamContextValue {
     exams: Exam[];
+
     submitCorrection: (
         examId: number,
         questionId: number,
@@ -11,6 +12,8 @@ export interface ExamContextValue {
         feedback: string,
         deductions: number
     ) => boolean;
+
+    publishResults: (examId: number) => boolean;
 }
 
 export const ExamContext = createContext<ExamContextValue | null>(null);

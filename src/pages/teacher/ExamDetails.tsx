@@ -6,6 +6,7 @@ import { getExamProgress, getExamStatus, getExamStatusLabel, getQuestionProgress
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import ProgressBar from '../../components/common/ProgressBar/ProgressBar';
+import ExamPublication from './ExamPublication';
 import styles from './ExamDetails.module.css';
 
 const statusVariants = {
@@ -18,17 +19,26 @@ function ExamDetails() {
     const { examId } = useParams();
     const { user } = useAuth();
     const { exams } = useExams();
-    
+
     const exam = exams.find(
-        exam => exam.id === Number(examId) && exam.teacherId === user?.id
+        exam =>
+            exam.id === Number(examId) &&
+            exam.teacherId === user?.id
     );
 
     if (!exam) {
         return (
             <div className={styles.empty}>
                 <h1>Exam not found</h1>
-                <p>This exam is unavailable or has not been assigned to you.</p>
-                <Link to="/teacher/exams" className={styles.action}>
+
+                <p>
+                    This exam is unavailable or has not been assigned to you.
+                </p>
+
+                <Link
+                    to="/teacher/exams"
+                    className={styles.action}
+                >
                     Back to my exams
                 </Link>
             </div>
@@ -42,8 +52,13 @@ function ExamDetails() {
         <div className={styles.page}>
             <Breadcrumbs
                 items={[
-                    { label: 'My exams', to: '/teacher/exams' },
-                    { label: `${exam.subject} · ${exam.year} · ${exam.phase}` },
+                    {
+                        label: 'My exams',
+                        to: '/teacher/exams',
+                    },
+                    {
+                        label: `${exam.subject} · ${exam.year} · ${exam.phase}`,
+                    },
                 ]}
             />
 
@@ -61,7 +76,10 @@ function ExamDetails() {
                 </Badge>
             </header>
 
-            <section className={styles.overview} aria-label="Exam overview">
+            <section
+                className={styles.overview}
+                aria-label="Exam overview"
+            >
                 <div className={styles.details}>
                     <div className={styles.detail}>
                         <span>Candidates</span>
@@ -80,6 +98,7 @@ function ExamDetails() {
 
                     <div className={styles.detail}>
                         <span>Marking deadline</span>
+
                         <strong>
                             {new Date(`${exam.deadline}T00:00:00`).toLocaleDateString('en-GB', {
                                 day: 'numeric',
@@ -94,7 +113,11 @@ function ExamDetails() {
                     <ProgressBar
                         label="Overall marking progress"
                         value={progress}
-                        variant={status === 'completed' ? 'success' : 'primary'}
+                        variant={
+                            status === 'completed'
+                                ? 'success'
+                                : 'primary'
+                        }
                     />
 
                     <p>
@@ -103,9 +126,14 @@ function ExamDetails() {
                 </div>
             </section>
 
-            <section className={styles.section} aria-labelledby="questions-title">
+            <section
+                className={styles.section}
+                aria-labelledby="questions-title"
+            >
                 <div className={styles.sectionHeading}>
-                    <h2 id="questions-title">Questions</h2>
+                    <h2 id="questions-title">
+                        Questions
+                    </h2>
 
                     <span className={styles.count}>
                         {exam.questions.length} questions
@@ -150,8 +178,13 @@ function ExamDetails() {
                                                 </span>
 
                                                 <div>
-                                                    <strong>{question.title}</strong>
-                                                    <span>Question {index + 1}</span>
+                                                    <strong>
+                                                        {question.title}
+                                                    </strong>
+
+                                                    <span>
+                                                        Question {index + 1}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </td>
@@ -179,7 +212,9 @@ function ExamDetails() {
                                         </td>
 
                                         <td>
-                                            <Badge variant={statusVariants[questionStatus]}>
+                                            <Badge
+                                                variant={statusVariants[questionStatus]}
+                                            >
                                                 {getExamStatusLabel(questionStatus)}
                                             </Badge>
                                         </td>
@@ -191,7 +226,11 @@ function ExamDetails() {
                                                 aria-label={`View question ${index + 1}: ${question.title}`}
                                             >
                                                 View question
-                                                <ArrowRight size={16} aria-hidden="true" />
+
+                                                <ArrowRight
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
                                             </Link>
                                         </td>
                                     </tr>
@@ -201,6 +240,11 @@ function ExamDetails() {
                     </table>
                 </div>
             </section>
+
+            <ExamPublication
+                key={exam.id}
+                exam={exam}
+            />
         </div>
     );
 }
