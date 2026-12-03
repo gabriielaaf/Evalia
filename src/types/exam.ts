@@ -6,6 +6,7 @@ export interface MarkingCriterion {
 
 export interface Correction {
     score: number;
+    deductions?: number;
     feedback: string;
     selectedCriterionIds: number[];
     correctedAt: string;

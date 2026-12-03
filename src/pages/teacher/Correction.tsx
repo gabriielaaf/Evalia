@@ -34,12 +34,25 @@ function CorrectionWorkspace({
     const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
 
+    const [deductions, setDeductions] = useState(
+        String(answer.correction?.deductions ?? 0)
+    );
+
     const questionNumber = exam.questions.indexOf(question) + 1;
     const readOnly = exam.resultsPublished;
 
-    const totalScore = question.criteria
+    const awardedPoints = question.criteria
         .filter(criterion => selectedCriteria.includes(criterion.id))
         .reduce((total, criterion) => total + criterion.points, 0);
+
+    const deductionPoints = Number(deductions);
+
+    const validDeductions =
+        Number.isInteger(deductionPoints) &&
+        deductionPoints >= 0 &&
+        deductionPoints <= awardedPoints;
+
+    const totalScore = awardedPoints - deductionPoints;
 
     const questionPath = `/teacher/exams/${exam.id}/questions/${question.id}`;
 
@@ -58,12 +71,23 @@ function CorrectionWorkspace({
         setSuccess('');
         setError('');
 
+        if (!validDeductions) {
+            setError(`Deductions must be between 0 and ${awardedPoints} points.`);
+            return;
+        }
+
+        if (deductionPoints > 0 && !feedback.trim()) {
+            setError('Please provide a justification for the deducted points.');
+            return;
+        }
+
         const submitted = submitCorrection(
             exam.id,
             question.id,
             answer.studentId,
             selectedCriteria,
-            feedback
+            feedback,
+            deductionPoints
         );
 
         if (!submitted) {
@@ -177,36 +201,97 @@ function CorrectionWorkspace({
                         </fieldset>
                     </section>
 
-                    <section className={styles.scoreSection}>
-                        <span>Total score</span>
+                    <section className={styles.gradingSection}>
+                        <h2>Grading summary</h2>
 
-                        <div className={styles.score} aria-live="polite">
-                            <strong>{totalScore}</strong>
-                            <span>/ {question.maxScore} pts</span>
+                        <div className={styles.gradingRow}>
+                            <span>Points awarded</span>
+
+                            <strong>
+                                {awardedPoints} / {question.maxScore} pts
+                            </strong>
+                        </div>
+
+                        <div className={styles.gradingRow}>
+                            <label htmlFor="deductions">
+                                Point deductions
+                            </label>
+
+                            <div className={styles.deductionControl}>
+                                <span aria-hidden="true">−</span>
+
+                                <input
+                                    id="deductions"
+                                    type="number"
+                                    min={0}
+                                    max={awardedPoints}
+                                    step={1}
+                                    value={deductions}
+                                    aria-invalid={!validDeductions}
+                                    aria-describedby="deduction-hint"
+                                    onChange={event => {
+                                        setDeductions(event.target.value);
+                                        setSuccess('');
+                                        setError('');
+                                    }}
+                                    readOnly={readOnly}
+                                />
+
+                                <span>pts</span>
+                            </div>
+                        </div>
+
+                        <p id="deduction-hint" className={styles.deductionHint}>
+                            Apply deductions according to the marking guidelines.
+                        </p>
+
+                        {!validDeductions && (
+                            <p className={styles.validationError} role="alert">
+                                Deductions cannot exceed the awarded points and must be
+                                non-negative whole numbers.
+                            </p>
+                        )}
+
+                        <div className={styles.scoreSection}>
+                            <span>Final score</span>
+
+                            <div className={styles.score} aria-live="polite">
+                                <strong>
+                                    {validDeductions ? totalScore : '—'}
+                                </strong>
+
+                                <span>/ {question.maxScore} pts</span>
+                            </div>
                         </div>
                     </section>
 
                     <section className={styles.feedbackSection}>
                         <label htmlFor="feedback">
-                            Teacher feedback
+                            Grading justification
+
+                            {deductionPoints > 0 && (
+                                <span className={styles.required}> *</span>
+                            )}
                         </label>
 
                         <textarea
                             id="feedback"
-                            placeholder="Explain the awarded score..."
+                            placeholder="Explain the awarded score and any point deductions..."
                             value={feedback}
                             onChange={event => {
                                 setFeedback(event.target.value);
                                 setSuccess('');
                                 setError('');
                             }}
+                            required={deductionPoints > 0}
                             readOnly={readOnly}
                             rows={5}
                         />
 
                         <p className={styles.description}>
-                            Feedback will be available to the student
-                            when results are published.
+                            {deductionPoints > 0
+                                ? 'A justification is required when points are deducted.'
+                                : 'Provide feedback to help the student understand the awarded score.'}
                         </p>
                     </section>
 

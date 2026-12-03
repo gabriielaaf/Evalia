@@ -8,7 +8,8 @@ export interface ExamContextValue {
         questionId: number,
         studentId: number,
         selectedCriterionIds: number[],
-        feedback: string
+        feedback: string,
+        deductions: number
     ) => boolean;
 }
 

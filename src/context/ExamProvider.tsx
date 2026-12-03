@@ -18,7 +18,8 @@ function ExamProvider({ children }: ExamProviderProps) {
         questionId: number,
         studentId: number,
         selectedCriterionIds: number[],
-        feedback: string
+        feedback: string,
+        deductions: number
     ): boolean {
         const exam = exams.find(item => item.id === examId);
         const question = exam?.questions.find(item => item.id === questionId);
@@ -41,9 +42,23 @@ function ExamProvider({ children }: ExamProviderProps) {
             return false;
         }
 
-        const score = question.criteria
+        const awardedPoints = question.criteria
             .filter(criterion => validCriterionIds.includes(criterion.id))
             .reduce((total, criterion) => total + criterion.points, 0);
+
+        if (
+            !Number.isInteger(deductions) ||
+            deductions < 0 ||
+            deductions > awardedPoints
+        ) {
+            return false;
+        }
+
+        if (deductions > 0 && !feedback.trim()) {
+            return false;
+        }
+
+        const score = awardedPoints - deductions;
 
         if (score < 0 || score > question.maxScore) {
             return false;
@@ -51,6 +66,7 @@ function ExamProvider({ children }: ExamProviderProps) {
 
         const correction: Correction = {
             score,
+            deductions,
             feedback: feedback.trim(),
             selectedCriterionIds: validCriterionIds,
             correctedAt: new Date().toISOString(),
