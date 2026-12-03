@@ -102,7 +102,7 @@ src/
 ## Development Roadmap
 
 - [x] M01 — Project Setup
-- [ ] M02 — Design System
+- [x] M02 — Design System
 - [ ] M03 — Authentication
 - [ ] M04 — Teacher Portal
 - [ ] M05 — Exam Correction
