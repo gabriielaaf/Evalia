@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
-import type { MouseEvent } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { Check, ArrowLeft, ChevronLeft, ChevronRight, Save, CircleCheck, CircleAlert } from 'lucide-react';
-import { useConfirm } from '../../hooks/useConfirm';
 import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
+import { useConfirm } from '../../hooks/useConfirm';
 import { loadCorrectionDraft, saveCorrectionDraft, clearCorrectionDraft } from '../../utils/correctionDrafts';
 import type { Exam, Question, StudentAnswer } from '../../types/exam';
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Button from '../../components/common/Button/Button';
 import Alert from '../../components/common/Alert/Alert';
+import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
 import styles from './Correction.module.css';
 
 interface CorrectionWorkspaceProps {
@@ -25,9 +25,7 @@ function CorrectionWorkspace({
     answer,
 }: CorrectionWorkspaceProps) {
     const { submitCorrection } = useExams();
-
     const { confirm } = useConfirm();
-    const navigate = useNavigate();
 
     const readOnly = exam.resultsPublished;
 
@@ -68,6 +66,7 @@ function CorrectionWorkspace({
     const [error, setError] = useState('');
 
     const questionNumber = exam.questions.indexOf(question) + 1;
+
     const candidateIndex = question.answers.findIndex(
         item => item.studentId === answer.studentId
     );
@@ -78,32 +77,21 @@ function CorrectionWorkspace({
     const questionPath = `/teacher/exams/${exam.id}/questions/${question.id}`;
 
     const awardedPoints = question.criteria
-        .filter(criterion => selectedCriteria.includes(criterion.id))
+        .filter(criterion =>
+            selectedCriteria.includes(criterion.id)
+        )
         .reduce((total, criterion) => total + criterion.points, 0);
 
     const deductionPoints = Number(deductions);
 
     const validDeductions =
+        deductions.trim() !== '' &&
         Number.isInteger(deductionPoints) &&
         deductionPoints >= 0 &&
-        deductionPoints <= awardedPoints;
+        deductionPoints <= awardedPoints &&
+        awardedPoints - deductionPoints <= question.maxScore;
 
     const totalScore = awardedPoints - deductionPoints;
-
-    useEffect(() => {
-        if (!draftError) return;
-
-        function handleBeforeUnload(event: BeforeUnloadEvent) {
-            event.preventDefault();
-            event.returnValue = '';
-        }
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [draftError]);
 
     function persistDraft(
         criteria: number[],
@@ -144,17 +132,32 @@ function CorrectionWorkspace({
             : [...selectedCriteria, criterionId];
 
         setSelectedCriteria(updatedCriteria);
-        persistDraft(updatedCriteria, deductions, feedback);
+
+        persistDraft(
+            updatedCriteria,
+            deductions,
+            feedback
+        );
     }
 
     function handleDeductionsChange(value: string) {
         setDeductions(value);
-        persistDraft(selectedCriteria, value, feedback);
+
+        persistDraft(
+            selectedCriteria,
+            value,
+            feedback
+        );
     }
 
     function handleFeedbackChange(value: string) {
         setFeedback(value);
-        persistDraft(selectedCriteria, deductions, value);
+
+        persistDraft(
+            selectedCriteria,
+            deductions,
+            value
+        );
     }
 
     async function handleSubmit() {
@@ -163,7 +166,7 @@ function CorrectionWorkspace({
 
         if (!validDeductions) {
             setError(
-                `Deductions must be between 0 and ${awardedPoints} points.`
+                `Deductions must be between 0 and ${awardedPoints} points, and the final score cannot exceed ${question.maxScore} points.`
             );
 
             return;
@@ -181,15 +184,18 @@ function CorrectionWorkspace({
             title: answer.correction
                 ? 'Update correction?'
                 : 'Submit correction?',
+
             message:
                 `Candidate ${answer.candidateCode}\n\n` +
                 `Points awarded: ${awardedPoints} pts\n` +
                 `Deductions: ${deductionPoints} pts\n` +
                 `Final score: ${totalScore} / ${question.maxScore} pts\n\n` +
                 'Please verify the classification before confirming.',
+
             confirmLabel: answer.correction
                 ? 'Update correction'
                 : 'Submit correction',
+
             cancelLabel: 'Continue editing',
         });
 
@@ -227,43 +233,6 @@ function CorrectionWorkspace({
         setSuccess('Correction successfully submitted.');
     }
 
-    async function confirmNavigation(
-        event: MouseEvent<HTMLAnchorElement>
-    ) {
-        if (
-            !draftError ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey ||
-            event.altKey
-        ) {
-            return;
-        }
-
-        event.preventDefault();
-
-        const destination =
-            event.currentTarget.pathname +
-            event.currentTarget.search +
-            event.currentTarget.hash;
-
-        const confirmed = await confirm({
-            title: 'Leave without saving?',
-            message:
-                'Your latest changes could not be saved.\n\n' +
-                'If you leave this page, those changes may be lost.',
-            confirmLabel: 'Leave page',
-            cancelLabel: 'Continue editing',
-            variant: 'danger',
-        });
-
-        if (confirmed) {
-            navigate(destination);
-        }
-    }
-
     function formatTime(date: string): string {
         return new Date(date).toLocaleTimeString('en-GB', {
             hour: '2-digit',
@@ -274,9 +243,17 @@ function CorrectionWorkspace({
 
     return (
         <div className={styles.page}>
+            <UnsavedChangesGuard
+                when={!readOnly && draftError}
+                message="Your latest correction changes could not be saved. If you leave this page, those changes may be lost."
+            />
+
             <Breadcrumbs
                 items={[
-                    { label: 'My exams', to: '/teacher/exams' },
+                    {
+                        label: 'My exams',
+                        to: '/teacher/exams',
+                    },
                     {
                         label: `${exam.subject} · ${exam.year}`,
                         to: `/teacher/exams/${exam.id}`,
@@ -291,6 +268,8 @@ function CorrectionWorkspace({
                 ]}
             />
 
+            {/* Heading */}
+
             <header className={styles.heading}>
                 <div>
                     <p className={styles.metadata}>
@@ -301,31 +280,51 @@ function CorrectionWorkspace({
                 </div>
 
                 <div className={styles.headingActions}>
-                    <Badge variant={answer.correction ? 'success' : 'neutral'}>
-                        {answer.correction ? 'Corrected' : 'Not corrected'}
+                    <Badge
+                        variant={
+                            answer.correction
+                                ? 'success'
+                                : 'neutral'
+                        }
+                    >
+                        {answer.correction
+                            ? 'Corrected'
+                            : 'Not corrected'}
                     </Badge>
 
-                    {!readOnly && draftSavedAt && (
+                    {!readOnly && draftError && (
+                        <Badge variant="error">
+                            Unsaved changes
+                        </Badge>
+                    )}
+
+                    {!readOnly && !draftError && draftSavedAt && (
                         <Badge variant="warning">
-                            Draft
+                            {answer.correction
+                                ? 'Pending changes'
+                                : 'Draft'}
                         </Badge>
                     )}
                 </div>
             </header>
 
-            <div className={styles.candidateNavigation}>
+            {/* Candidate navigation */}
+
+            <nav
+                className={styles.candidateNavigation}
+                aria-label="Candidate navigation"
+            >
                 {previousCandidate ? (
                     <Link
                         to={`${questionPath}/students/${previousCandidate.studentId}`}
                         className={styles.navigationLink}
-                        onClick={confirmNavigation}
                     >
-                        <ChevronLeft size={18} />
+                        <ChevronLeft size={18} aria-hidden="true" />
                         Previous candidate
                     </Link>
                 ) : (
                     <span className={styles.disabledNavigation}>
-                        <ChevronLeft size={18} />
+                        <ChevronLeft size={18} aria-hidden="true" />
                         Previous candidate
                     </span>
                 )}
@@ -338,36 +337,48 @@ function CorrectionWorkspace({
                     <Link
                         to={`${questionPath}/students/${nextCandidate.studentId}`}
                         className={styles.navigationLink}
-                        onClick={confirmNavigation}
                     >
                         Next candidate
-                        <ChevronRight size={18} />
+                        <ChevronRight size={18} aria-hidden="true" />
                     </Link>
                 ) : (
                     <span className={styles.disabledNavigation}>
                         Next candidate
-                        <ChevronRight size={18} />
+                        <ChevronRight size={18} aria-hidden="true" />
                     </span>
                 )}
-            </div>
+            </nav>
+
+            {/* Published exam information */}
 
             {readOnly && (
                 <Alert variant="info">
                     The results of this exam have been published.
-                    Corrections can no longer be modified.
+                    Corrections can no longer be modified outside
+                    the exam review process.
                 </Alert>
             )}
 
+            {/* Correction workspace */}
+
             <div className={styles.workspace}>
                 <div className={styles.document}>
+
+                    {/* Question statement */}
+
                     <section className={styles.statement}>
                         <div className={styles.sectionHeading}>
                             <h2>Question statement</h2>
-                            <span>{question.maxScore} points</span>
+
+                            <span>
+                                {question.maxScore} points
+                            </span>
                         </div>
 
                         <p>{question.statement}</p>
                     </section>
+
+                    {/* Student answer */}
 
                     <section className={styles.answer}>
                         <h2>Student answer</h2>
@@ -378,12 +389,19 @@ function CorrectionWorkspace({
                     </section>
                 </div>
 
+                {/* Marking panel */}
+
                 <aside className={styles.markingPanel}>
+
+                    {/* Marking criteria */}
+
                     <section className={styles.criteriaSection}>
                         <h2>Marking criteria</h2>
 
                         <p className={styles.description}>
-                            Select the criteria satisfied by the answer.
+                            {readOnly
+                                ? 'Criteria satisfied by the answer.'
+                                : 'Select the criteria satisfied by the answer.'}
                         </p>
 
                         <fieldset
@@ -404,7 +422,9 @@ function CorrectionWorkspace({
                                         <input
                                             type="checkbox"
                                             checked={selected}
-                                            onChange={() => toggleCriterion(criterion.id)}
+                                            onChange={() =>
+                                                toggleCriterion(criterion.id)
+                                            }
                                         />
 
                                         <span className={styles.criterionDescription}>
@@ -419,6 +439,8 @@ function CorrectionWorkspace({
                             })}
                         </fieldset>
                     </section>
+
+                    {/* Grading summary */}
 
                     <section className={styles.gradingSection}>
                         <h2>Grading summary</h2>
@@ -447,9 +469,15 @@ function CorrectionWorkspace({
                                     step={1}
                                     value={deductions}
                                     aria-invalid={!validDeductions}
-                                    aria-describedby="deduction-hint"
+                                    aria-describedby={
+                                        validDeductions
+                                            ? 'deduction-hint'
+                                            : 'deduction-hint deduction-error'
+                                    }
                                     onChange={event =>
-                                        handleDeductionsChange(event.target.value)
+                                        handleDeductionsChange(
+                                            event.target.value
+                                        )
                                     }
                                     readOnly={readOnly}
                                 />
@@ -467,32 +495,42 @@ function CorrectionWorkspace({
 
                         {!validDeductions && (
                             <p
+                                id="deduction-error"
                                 className={styles.validationError}
                                 role="alert"
                             >
                                 Deductions must be non-negative whole numbers
                                 and cannot exceed the awarded points.
+                                The final score must not exceed the
+                                maximum question score.
                             </p>
                         )}
 
                         <div className={styles.scoreSection}>
                             <span>Final score</span>
 
-                            <div className={styles.score} aria-live="polite">
+                            <div
+                                className={styles.score}
+                                aria-live="polite"
+                            >
                                 <strong>
                                     {validDeductions ? totalScore : '—'}
                                 </strong>
 
-                                <span>/ {question.maxScore} pts</span>
+                                <span>
+                                    / {question.maxScore} pts
+                                </span>
                             </div>
                         </div>
                     </section>
+
+                    {/* Grading justification */}
 
                     <section className={styles.feedbackSection}>
                         <label htmlFor="feedback">
                             Grading justification
 
-                            {deductionPoints > 0 && (
+                            {!readOnly && deductionPoints > 0 && (
                                 <span className={styles.required}> *</span>
                             )}
                         </label>
@@ -504,51 +542,86 @@ function CorrectionWorkspace({
                             onChange={event =>
                                 handleFeedbackChange(event.target.value)
                             }
-                            required={deductionPoints > 0}
+                            required={!readOnly && deductionPoints > 0}
                             readOnly={readOnly}
+                            aria-describedby="feedback-hint"
                             rows={5}
                         />
 
-                        <p className={styles.description}>
-                            {deductionPoints > 0
-                                ? 'A justification is required when points are deducted.'
-                                : 'Provide feedback to help the student understand the awarded score.'}
+                        <p
+                            id="feedback-hint"
+                            className={styles.description}
+                        >
+                            {readOnly
+                                ? 'Justification available to the student.'
+                                : deductionPoints > 0
+                                    ? 'A justification is required when points are deducted.'
+                                    : 'Provide feedback to help the student understand the awarded score.'}
                         </p>
                     </section>
 
+                    {/* Draft save status */}
+
                     {!readOnly && (
-                        <div className={styles.saveStatus} aria-live="polite">
+                        <div
+                            className={styles.saveStatus}
+                            aria-live="polite"
+                        >
                             {draftError ? (
                                 <span className={styles.saveError}>
-                                    <CircleAlert size={16} />
+                                    <CircleAlert
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+
                                     Draft could not be saved.
                                 </span>
                             ) : draftSavedAt ? (
                                 <span className={styles.saved}>
-                                    <CircleCheck size={16} />
+                                    <CircleCheck
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+
                                     Draft saved at {formatTime(draftSavedAt)}
                                 </span>
                             ) : answer.correction ? (
                                 <span className={styles.saved}>
-                                    <CircleCheck size={16} />
+                                    <CircleCheck
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+
                                     Correction submitted
                                 </span>
                             ) : (
                                 <span>
-                                    <Save size={16} />
+                                    <Save
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+
                                     Changes are saved automatically
                                 </span>
                             )}
                         </div>
                     )}
 
+                    {/* Feedback messages */}
+
                     {success && (
-                        <Alert variant="success">{success}</Alert>
+                        <Alert variant="success">
+                            {success}
+                        </Alert>
                     )}
 
                     {error && (
-                        <Alert variant="error">{error}</Alert>
+                        <Alert variant="error">
+                            {error}
+                        </Alert>
                     )}
+
+                    {/* Submission actions */}
 
                     {!readOnly && (
                         <div className={styles.submissionActions}>
@@ -563,7 +636,11 @@ function CorrectionWorkspace({
                                     )
                                 }
                             >
-                                <Save size={18} />
+                                <Save
+                                    size={18}
+                                    aria-hidden="true"
+                                />
+
                                 Save draft
                             </Button>
 
@@ -573,7 +650,10 @@ function CorrectionWorkspace({
                                 onClick={handleSubmit}
                                 disabled={!validDeductions}
                             >
-                                <Check size={18} />
+                                <Check
+                                    size={18}
+                                    aria-hidden="true"
+                                />
 
                                 {answer.correction
                                     ? 'Update correction'
@@ -584,13 +664,18 @@ function CorrectionWorkspace({
                 </aside>
             </div>
 
+            {/* Bottom navigation */}
+
             <div className={styles.bottomNavigation}>
                 <Link
                     to={questionPath}
                     className={styles.backLink}
-                    onClick={confirmNavigation}
                 >
-                    <ArrowLeft size={18} aria-hidden="true" />
+                    <ArrowLeft
+                        size={18}
+                        aria-hidden="true"
+                    />
+
                     Back to candidate answers
                 </Link>
             </div>
@@ -604,7 +689,9 @@ function Correction() {
     const { exams } = useExams();
 
     const exam = exams.find(
-        item => item.id === Number(examId) && item.teacherId === user?.id
+        item =>
+            item.id === Number(examId) &&
+            item.teacherId === user?.id
     );
 
     const question = exam?.questions.find(
@@ -619,9 +706,13 @@ function Correction() {
         return (
             <div className={styles.empty}>
                 <h1>Answer not found</h1>
+
                 <p>This answer is unavailable.</p>
 
-                <Link to="/teacher/exams" className={styles.backLink}>
+                <Link
+                    to="/teacher/exams"
+                    className={styles.backLink}
+                >
                     Back to my exams
                 </Link>
             </div>

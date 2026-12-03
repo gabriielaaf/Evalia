@@ -3,15 +3,16 @@ import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getTeacherReviewRequests, getReviewStatusLabel, startReview, resolveReview } from '../../utils/reviews';
 import type { ReviewRequest, ReviewDecisionInput } from '../../types/review';
-import { useConfirm } from '../../hooks/useConfirm';
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Button from '../../components/common/Button/Button';
 import Alert from '../../components/common/Alert/Alert';
+import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
 import ReviewComparison from '../../components/common/ReviewComparison/ReviewComparison';
 import styles from './ReviewDetails.module.css';
 
@@ -38,10 +39,11 @@ function ReviewWorkspace({
     exams,
     user,
 }: ReviewWorkspaceProps) {
+    const { confirm } = useConfirm();
+
     const [error, setError] = useState('');
     const [response, setResponse] = useState('');
-
-    const { confirm } = useConfirm();
+    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
     const [forms, setForms] = useState<DecisionForm[]>(() =>
         review.questionIds.map(questionId => {
@@ -82,6 +84,7 @@ function ReviewWorkspace({
             )
         );
 
+        setHasUnsavedChanges(true);
         setError('');
     }
 
@@ -98,11 +101,11 @@ function ReviewWorkspace({
         }
     }
 
-    async function handleResolve(
-        event: FormEvent<HTMLFormElement>
-    ) {
+    async function handleResolve(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError('');
+
+        if (!editable) return;
 
         if (
             forms.some(form =>
@@ -113,7 +116,6 @@ function ReviewWorkspace({
             setError(
                 'Enter deductions and a justification for every question.'
             );
-
             return;
         }
 
@@ -150,13 +152,11 @@ function ReviewWorkspace({
                 setError(
                     'Check the deductions and final score for every question.'
                 );
-
                 return;
             }
 
-            const revisedScore = awarded - input.deductions;
-
-            totalChange += revisedScore - original.score;
+            totalChange +=
+                awarded - input.deductions - original.score;
         }
 
         const changeDescription =
@@ -186,6 +186,8 @@ function ReviewWorkspace({
                 inputs,
                 response
             );
+
+            setHasUnsavedChanges(false);
         } catch (error) {
             setError(
                 error instanceof Error
@@ -197,6 +199,11 @@ function ReviewWorkspace({
 
     return (
         <div className={styles.page}>
+            <UnsavedChangesGuard
+                when={editable && hasUnsavedChanges}
+                message="Your exam review contains unsaved changes. If you leave this page before completing the review, your changes will be lost."
+            />
+
             <Breadcrumbs
                 items={[
                     {
@@ -223,7 +230,10 @@ function ReviewWorkspace({
                 </Badge>
             </header>
 
-            <section className={styles.overview}>
+            <section
+                className={styles.overview}
+                aria-label="Review overview"
+            >
                 <div>
                     <span>Candidate code</span>
                     <strong>{candidateCode}</strong>
@@ -262,6 +272,13 @@ function ReviewWorkspace({
                 <Alert variant="info">
                     Reassess each requested question.
                     A justification is required even if the score remains unchanged.
+                </Alert>
+            )}
+
+            {editable && hasUnsavedChanges && (
+                <Alert variant="warning">
+                    You have unsaved changes. Complete the review to save
+                    your reassessment.
                 </Alert>
             )}
 
@@ -477,6 +494,7 @@ function ReviewWorkspace({
                                                 max={awarded}
                                                 step={1}
                                                 required
+                                                aria-invalid={!valid}
                                                 value={form.deductions}
                                                 onChange={event =>
                                                     updateForm(question.id, {
@@ -546,10 +564,6 @@ function ReviewWorkspace({
                     );
                 })}
 
-                {error && (
-                    <Alert variant="error">{error}</Alert>
-                )}
-
                 {editable && (
                     <section className={styles.editor}>
                         <label
@@ -563,11 +577,17 @@ function ReviewWorkspace({
                                 rows={3}
                                 maxLength={2000}
                                 value={response}
-                                onChange={event =>
-                                    setResponse(event.target.value)
-                                }
+                                onChange={event => {
+                                    setResponse(event.target.value);
+                                    setHasUnsavedChanges(true);
+                                    setError('');
+                                }}
                             />
                         </label>
+
+                        {error && (
+                            <Alert variant="error">{error}</Alert>
+                        )}
 
                         <div className={styles.actions}>
                             <Button type="submit" size="large">
@@ -577,9 +597,14 @@ function ReviewWorkspace({
                     </section>
                 )}
 
+                {!editable && error && (
+                    <Alert variant="error">{error}</Alert>
+                )}
+
                 {review.status === 'resolved' && review.response && (
                     <section className={styles.justification}>
                         <h2>Additional comments</h2>
+
                         <p>{review.response}</p>
                     </section>
                 )}

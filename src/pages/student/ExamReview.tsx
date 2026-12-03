@@ -4,10 +4,12 @@ import { FilePenLine, Check, Clock } from 'lucide-react';
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import type { ReviewRequest } from '../../types/review';
+import { useConfirm } from '../../hooks/useConfirm';
 import { createReviewRequest, getStudentReview, getReviewStatusLabel, getReviewSnapshot, subscribeToReviews } from '../../utils/reviews';
 import Button from '../../components/common/Button/Button';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
+import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
 import ReviewComparison from '../../components/common/ReviewComparison/ReviewComparison';
 import styles from './ExamReview.module.css';
 
@@ -23,6 +25,8 @@ const statusVariants = {
 } as const;
 
 function ExamReview({ exam, user }: ExamReviewProps) {
+    const { confirm } = useConfirm();
+
     useSyncExternalStore(
         subscribeToReviews,
         getReviewSnapshot,
@@ -33,6 +37,10 @@ function ExamReview({ exam, user }: ExamReviewProps) {
     const [selectedQuestions, setSelectedQuestions] = useState<number[]>([]);
     const [justification, setJustification] = useState('');
     const [error, setError] = useState('');
+
+    const hasUnsavedChanges =
+        selectedQuestions.length > 0 ||
+        justification.length > 0;
 
     if (!exam.resultsPublished || user.role !== 'student') {
         return null;
@@ -70,6 +78,27 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         setError('');
     }
 
+    async function handleCancel() {
+        if (hasUnsavedChanges) {
+            const confirmed = await confirm({
+                title: 'Discard review request?',
+                message:
+                    'Your review request has not been submitted.\n\n' +
+                    'If you cancel, your selected questions and justification will be lost.',
+                confirmLabel: 'Discard request',
+                cancelLabel: 'Continue editing',
+                variant: 'danger',
+            });
+
+            if (!confirmed) return;
+        }
+
+        setSelectedQuestions([]);
+        setJustification('');
+        setError('');
+        setIsOpen(false);
+    }
+
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
@@ -91,6 +120,8 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                 justification
             );
 
+            setSelectedQuestions([]);
+            setJustification('');
             setIsOpen(false);
             setError('');
         } catch (error) {
@@ -113,6 +144,11 @@ function ExamReview({ exam, user }: ExamReviewProps) {
             className={styles.section}
             aria-labelledby="review-title"
         >
+            <UnsavedChangesGuard
+                when={!review && isOpen && hasUnsavedChanges}
+                message="Your exam review request has not been submitted. If you leave this page, your selected questions and justification will be lost."
+            />
+
             <div className={styles.heading}>
                 <div>
                     <h2 id="review-title">Exam review</h2>
@@ -273,7 +309,9 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                                                 Question {exam.questions.indexOf(question) + 1}
                                             </strong>
 
-                                            <span>{question.title}</span>
+                                            <span>
+                                                {question.title}
+                                            </span>
                                         </span>
 
                                         <strong className={styles.score}>
@@ -329,11 +367,9 @@ function ExamReview({ exam, user }: ExamReviewProps) {
 
                     <div className={styles.actions}>
                         <Button
+                            type="button"
                             variant="outline"
-                            onClick={() => {
-                                setIsOpen(false);
-                                setError('');
-                            }}
+                            onClick={handleCancel}
                         >
                             Cancel
                         </Button>
