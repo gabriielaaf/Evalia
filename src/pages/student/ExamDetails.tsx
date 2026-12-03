@@ -6,6 +6,7 @@ import { getStudentExams, getStudentQuestions, getStudentScore, getStudentMaxSco
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
+import ExamReview from './ExamReview';
 import styles from './Student.module.css';
 
 function ExamDetails() {
@@ -64,6 +65,7 @@ function ExamDetails() {
             <section className={styles.statistics} aria-label="Exam overview">
                 <div className={styles.stat}>
                     <span>Final score</span>
+
                     <strong>
                         {score !== null ? `${score} / ${maxScore}` : '—'}
                     </strong>
@@ -76,6 +78,7 @@ function ExamDetails() {
 
                 <div className={styles.stat}>
                     <span>Exam date</span>
+
                     <strong className={styles.dateValue}>
                         {formatExamDate(exam.date)}
                     </strong>
@@ -108,14 +111,18 @@ function ExamDetails() {
 
                         <tbody>
                             {questions.map(({ question, answer }) => {
-                                const questionNumber = exam.questions.indexOf(question) + 1;
+                                const questionNumber =
+                                    exam.questions.indexOf(question) + 1;
 
                                 return (
                                     <tr key={question.id}>
                                         <td>
                                             <div className={styles.identity}>
                                                 <strong>{question.title}</strong>
-                                                <span>Question {questionNumber}</span>
+
+                                                <span>
+                                                    Question {questionNumber}
+                                                </span>
                                             </div>
                                         </td>
 
@@ -137,7 +144,10 @@ function ExamDetails() {
                                                     ? 'View correction'
                                                     : 'View answer'}
 
-                                                <ArrowRight size={16} aria-hidden="true" />
+                                                <ArrowRight
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
                                             </Link>
                                         </td>
                                     </tr>
@@ -147,6 +157,13 @@ function ExamDetails() {
                     </table>
                 </div>
             </section>
+
+            {/* Exam review request */}
+            <ExamReview
+                key={`${exam.id}-${user.id}`}
+                exam={exam}
+                user={user}
+            />
         </div>
     );
 }
