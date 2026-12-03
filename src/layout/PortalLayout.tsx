@@ -24,7 +24,10 @@ function PortalLayout() {
                         <Logo size="medium" />
                     </NavLink>
 
-                    <nav className={styles.navigation} aria-label="Main navigation">
+                    <nav
+                        className={styles.navigation}
+                        aria-label="Main navigation"
+                    >
                         <NavLink
                             to={dashboardPath}
                             className={({ isActive }) =>
@@ -33,6 +36,17 @@ function PortalLayout() {
                         >
                             My exams
                         </NavLink>
+
+                        {user.role === 'teacher' && (
+                            <NavLink
+                                to="/teacher/reviews"
+                                className={({ isActive }) =>
+                                    `${styles.navLink} ${isActive ? styles.active : ''}`
+                                }
+                            >
+                                Review requests
+                            </NavLink>
+                        )}
                     </nav>
 
                     <div className={styles.account}>
@@ -42,7 +56,9 @@ function PortalLayout() {
                             </span>
 
                             <span className={styles.role}>
-                                {user.role === 'teacher' ? 'Teacher' : 'Student'}
+                                {user.role === 'teacher'
+                                    ? 'Teacher'
+                                    : 'Student'}
                             </span>
                         </div>
 
@@ -58,7 +74,10 @@ function PortalLayout() {
             <footer className={styles.footer}>
                 <div className={styles.footerContainer}>
                     <span>© {new Date().getFullYear()} Evalia</span>
-                    <span>National Exam Assessment Platform</span>
+
+                    <span>
+                        National Exam Assessment Platform
+                    </span>
                 </div>
             </footer>
         </div>

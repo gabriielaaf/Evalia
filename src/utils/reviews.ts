@@ -61,6 +61,10 @@ export function createReviewRequest(
         throw new Error('Please provide a justification.');
     }
 
+    if (justification.trim().length > 2000) {
+        throw new Error('The justification cannot exceed 2000 characters.');
+    }
+
     const reviews = getReviewRequests();
 
     if (reviews.some(review =>
@@ -99,4 +103,57 @@ export function getReviewStatusLabel(status: ReviewRequest['status']): string {
         case 'resolved':
             return 'Resolved';
     }
+}
+
+export function getTeacherReviewRequests(
+    exams: Exam[],
+    user: User
+): ReviewRequest[] {
+    if (user.role !== 'teacher') return [];
+
+    return getReviewRequests()
+        .filter(review =>
+            exams.some(exam =>
+                exam.id === review.examId &&
+                exam.teacherId === user.id &&
+                exam.resultsPublished
+            )
+        )
+        .sort((a, b) =>
+            b.submittedAt.localeCompare(a.submittedAt)
+        );
+}
+
+export function startReview(
+    reviewId: string,
+    exams: Exam[],
+    user: User
+): ReviewRequest {
+    const review = getTeacherReviewRequests(exams, user).find(
+        item => item.id === reviewId
+    );
+
+    if (!review) {
+        throw new Error('Review request not found.');
+    }
+
+    if (review.status !== 'pending') {
+        throw new Error('This review has already been started.');
+    }
+
+    const updatedReview: ReviewRequest = {
+        ...review,
+        status: 'in-review',
+    };
+
+    const updatedReviews = getReviewRequests().map(item =>
+        item.id === reviewId ? updatedReview : item
+    );
+
+    localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(updatedReviews)
+    );
+
+    return updatedReview;
 }
