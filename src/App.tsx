@@ -5,6 +5,7 @@ import VerifyCode from './pages/auth/VerifyCode';
 import ResetPassword from './pages/auth/ResetPassword';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import PortalLayout from './layouts/PortalLayout';
+import TeacherExams from './pages/teacher/Exams';
 
 function App() {
     return (
@@ -21,7 +22,7 @@ function App() {
             {/* Teacher portal */}
             <Route element={<ProtectedRoute role="teacher" />}>
                 <Route element={<PortalLayout />}>
-                    <Route path="/teacher/exams" element={<h1>My exams</h1>} />
+                    <Route path="/teacher/exams" element={<TeacherExams />} />
                     <Route path="/teacher/exams/:examId" element={<h1>Exam Details</h1>} />
                     <Route path="/teacher/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
                     <Route path="/teacher/exams/:examId/questions/:questionId/students/:studentId" element={<h1>Exam Correction</h1>} />
