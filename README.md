@@ -1,75 +1,127 @@
-# React + TypeScript + Vite
+# Evalia
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> Digital assessment, made simple.
 
-Currently, two official plugins are available:
+Evalia is a digital platform for national exam marking, grading
+and student feedback, developed for the Human-Computer
+Interaction (HCI) course at FEUP.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The platform aims to simplify the exam correction process for
+teachers while providing students with a transparent and
+accessible way to review their results.
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Authentication
 
-## Expanding the ESLint configuration
+- Shared login page for teachers and students.
+- Role-based authentication and navigation.
+- Password recovery.
+- Session persistence.
+- Logout.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Teacher Portal
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- View assigned national exams.
+- Track exam correction progress.
+- Navigate between exam questions.
+- Review student answers.
+- Access grading criteria.
+- Assign and update grades.
+- Save and submit corrections.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### Student Portal
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- View completed national exams.
+- Track exam correction status.
+- Consult exam results and grades.
+- Review individual questions and answers.
+- Access teacher feedback and grading criteria.
 
+## Technologies
+
+- React
+- TypeScript
+- Vite
+- React Router
+- CSS Modules
+- ESLint
+
+## Getting Started
+
+### Installation
+
+```bash
+npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+### Development
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run dev
 ```
+
+The application is available at http://localhost:5173.
+
+### Production Build
+
+```bash
+npm run build
+```
+
+### Linting
+
+```bash
+npm run lint
+```
+
+## Project Structure
+
+```text
+src/
+├── assets/
+├── components/
+│   ├── common/
+│   └── layout/
+├── pages/
+│   ├── auth/
+│   ├── teacher/
+│   └── student/
+├── layouts/
+├── hooks/
+├── context/
+├── data/
+├── types/
+├── styles/
+├── utils/
+├── App.tsx
+├── index.css
+└── main.tsx
+```
+
+## Development Roadmap
+
+- [x] M01 — Project Setup
+- [ ] M02 — Design System
+- [ ] M03 — Authentication
+- [ ] M04 — Teacher Portal
+- [ ] M05 — Exam Correction
+- [ ] M06 — Student Portal
+- [ ] M07 — Usability Improvements
+- [ ] M08 — Testing and Deployment
+
+## Project Scope
+
+Evalia is an interactive academic prototype focused on usability,
+accessibility and user experience.
+
+Authentication, exam information and grading data are simulated
+using frontend mock data.
+
+## Academic Context
+
+- Institution: FEUP
+- Course: Human-Computer Interaction (HCI)
+- Academic Year: 2026/2027
+- Group: 4
+- Theme: Public Services
