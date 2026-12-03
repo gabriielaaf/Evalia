@@ -1,8 +1,14 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Outlet, RouterProvider, createBrowserRouter, createRoutesFromElements } from 'react-router-dom';
+import AuthProvider from './context/AuthProvider';
+import ExamProvider from './context/ExamProvider';
+import ConfirmProvider from './context/ConfirmProvider';
+
 import Login from './pages/auth/Login';
+import Logout from './pages/auth/Logout';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import VerifyCode from './pages/auth/VerifyCode';
 import ResetPassword from './pages/auth/ResetPassword';
+
 import ProtectedRoute from './components/common/ProtectedRoute';
 import PortalLayout from './layout/PortalLayout';
 
@@ -17,9 +23,22 @@ import StudentExams from './pages/student/Exams';
 import StudentExamDetails from './pages/student/ExamDetails';
 import StudentQuestionDetails from './pages/student/QuestionDetails';
 
-function App() {
+function AppProviders() {
     return (
-        <Routes>
+        <AuthProvider>
+            <ExamProvider>
+                <ConfirmProvider>
+                    <Outlet />
+                </ConfirmProvider>
+            </ExamProvider>
+        </AuthProvider>
+    );
+}
+
+const router = createBrowserRouter(
+    createRoutesFromElements(
+        <Route element={<AppProviders />}>
+
             {/* Default route */}
 
             <Route
@@ -30,6 +49,7 @@ function App() {
             {/* Authentication */}
 
             <Route path="/login" element={<Login />} />
+            <Route path="/logout" element={<Logout />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/verify-code" element={<VerifyCode />} />
             <Route path="/reset-password" element={<ResetPassword />} />
@@ -57,8 +77,6 @@ function App() {
                         path="/teacher/exams/:examId/questions/:questionId/students/:studentId"
                         element={<TeacherCorrection />}
                     />
-
-                    {/* Exam review requests */}
 
                     <Route
                         path="/teacher/reviews"
@@ -99,8 +117,12 @@ function App() {
                 path="*"
                 element={<h1>404 — Page Not Found</h1>}
             />
-        </Routes>
-    );
+        </Route>
+    )
+);
+
+function App() {
+    return <RouterProvider router={router} />;
 }
 
 export default App;

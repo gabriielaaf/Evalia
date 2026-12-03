@@ -1,22 +1,17 @@
-import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth';
-import { clearRecovery } from '../../utils/recovery';
+import { LogOut } from 'lucide-react';
 import Button from './Button/Button';
 
 function LogoutButton() {
-    const { logout } = useAuth();
     const navigate = useNavigate();
 
-    function handleLogout() {
-        logout();
-        clearRecovery();
-        navigate('/login', { replace: true });
-    }
-
     return (
-        <Button variant="ghost" onClick={handleLogout}>
-            <LogOut size={18} aria-hidden="true" />
+        <Button
+            variant="outline"
+            size="small"
+            onClick={() => navigate('/logout', { replace: true })}
+        >
+            <LogOut size={16} aria-hidden="true" />
             Sign out
         </Button>
     );
