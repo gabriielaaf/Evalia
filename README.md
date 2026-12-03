@@ -106,7 +106,7 @@ src/
 - [x] M03 — Authentication
 - [x] M04 — Teacher Portal
 - [x] M05 — Exam Correction
-- [ ] M06 — Student Portal
+- [x] M06 — Student Portal
 - [ ] M07 — Usability Improvements
 - [ ] M08 — Testing and Deployment
 
