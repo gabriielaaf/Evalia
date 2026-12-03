@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import { FilePenLine, Check, Clock } from 'lucide-react';
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import type { ReviewRequest } from '../../types/review';
-import { createReviewRequest, getStudentReview, getReviewStatusLabel } from '../../utils/reviews';
+import { createReviewRequest, getStudentReview, getReviewStatusLabel, getReviewSnapshot, subscribeToReviews } from '../../utils/reviews';
 import Button from '../../components/common/Button/Button';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
+import ReviewComparison from '../../components/common/ReviewComparison/ReviewComparison';
 import styles from './ExamReview.module.css';
 
 interface ExamReviewProps {
@@ -22,19 +23,11 @@ const statusVariants = {
 } as const;
 
 function ExamReview({ exam, user }: ExamReviewProps) {
-    const [stored, setStored] = useState<{
-        review: ReviewRequest | null;
-        failed: boolean;
-    }>(() => {
-        try {
-            return {
-                review: getStudentReview(exam.id, user.id),
-                failed: false,
-            };
-        } catch {
-            return { review: null, failed: true };
-        }
-    });
+    useSyncExternalStore(
+        subscribeToReviews,
+        getReviewSnapshot,
+        () => null
+    );
 
     const [isOpen, setIsOpen] = useState(false);
     const [selectedQuestions, setSelectedQuestions] = useState<number[]>([]);
@@ -45,7 +38,18 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         return null;
     }
 
-    const review = stored.review;
+    let review: ReviewRequest | null;
+
+    try {
+        review = getStudentReview(exam.id, user.id);
+    } catch {
+        return (
+            <Alert variant="error">
+                Unable to load your review request.
+                Please refresh the page.
+            </Alert>
+        );
+    }
 
     const availableQuestions = exam.questions.filter(question =>
         question.answers.some(answer =>
@@ -54,7 +58,7 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         )
     );
 
-    if (availableQuestions.length === 0) return null;
+    if (!availableQuestions.length && !review) return null;
 
     function toggleQuestion(questionId: number) {
         setSelectedQuestions(previous =>
@@ -69,7 +73,7 @@ function ExamReview({ exam, user }: ExamReviewProps) {
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if (selectedQuestions.length === 0) {
+        if (!selectedQuestions.length) {
             setError('Select at least one question to review.');
             return;
         }
@@ -80,14 +84,13 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         }
 
         try {
-            const request = createReviewRequest(
+            createReviewRequest(
                 exam,
                 user,
                 selectedQuestions,
                 justification
             );
 
-            setStored({ review: request, failed: false });
             setIsOpen(false);
             setError('');
         } catch (error) {
@@ -99,8 +102,17 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         }
     }
 
+    const totalChange = review?.decisions?.reduce(
+        (sum, decision) =>
+            sum + decision.revised.score - decision.original.score,
+        0
+    ) ?? 0;
+
     return (
-        <section className={styles.section} aria-labelledby="review-title">
+        <section
+            className={styles.section}
+            aria-labelledby="review-title"
+        >
             <div className={styles.heading}>
                 <div>
                     <h2 id="review-title">Exam review</h2>
@@ -117,20 +129,13 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                     </Badge>
                 )}
 
-                {!review && !isOpen && !stored.failed && (
+                {!review && !isOpen && (
                     <Button onClick={() => setIsOpen(true)}>
                         <FilePenLine size={18} aria-hidden="true" />
                         Request review
                     </Button>
                 )}
             </div>
-
-            {stored.failed && (
-                <Alert variant="error">
-                    Unable to load your review request.
-                    Please refresh the page.
-                </Alert>
-            )}
 
             {review ? (
                 <div className={styles.request}>
@@ -180,16 +185,58 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                         )}
                     </div>
 
-                    <Alert variant={review.status === 'resolved' ? 'success' : 'info'}>
+                    <Alert
+                        variant={
+                            review.status === 'resolved'
+                                ? 'success'
+                                : 'info'
+                        }
+                    >
                         {review.status === 'pending'
                             ? 'Your request has been submitted and is awaiting review.'
                             : review.status === 'in-review'
                                 ? 'Your request is currently being reviewed.'
                                 : 'The review of your exam has been completed.'}
                     </Alert>
+
+                    {review.status === 'resolved' && review.decisions?.length ? (
+                        <div className={styles.requestDetails}>
+                            <h3>Review outcome</h3>
+
+                            <p>
+                                {totalChange === 0
+                                    ? 'Your overall score is unchanged.'
+                                    : `Overall score change: ${totalChange > 0 ? '+' : '−'}${Math.abs(totalChange)} pts.`}
+                            </p>
+
+                            {review.resolvedAt && (
+                                <p className={styles.date}>
+                                    Completed on {new Date(review.resolvedAt).toLocaleDateString('en-GB')}
+                                </p>
+                            )}
+
+                            {review.decisions.map(decision => {
+                                const question = exam.questions.find(
+                                    item => item.id === decision.questionId
+                                );
+
+                                return question ? (
+                                    <ReviewComparison
+                                        key={decision.questionId}
+                                        question={question}
+                                        decision={decision}
+                                        questionNumber={exam.questions.indexOf(question) + 1}
+                                    />
+                                ) : null;
+                            })}
+                        </div>
+                    ) : null}
                 </div>
-            ) : isOpen && !stored.failed ? (
-                <form className={styles.form} onSubmit={handleSubmit}>
+            ) : isOpen ? (
+                <form
+                    className={styles.form}
+                    onSubmit={handleSubmit}
+                >
                     <fieldset className={styles.fieldset}>
                         <legend>Select questions to review</legend>
 
@@ -200,13 +247,13 @@ function ExamReview({ exam, user }: ExamReviewProps) {
 
                         <div className={styles.questions}>
                             {availableQuestions.map(question => {
-                                const selected = selectedQuestions.includes(question.id);
+                                const selected = selectedQuestions.includes(
+                                    question.id
+                                );
 
                                 const answer = question.answers.find(
                                     answer => answer.studentId === user.id
                                 );
-
-                                const questionNumber = exam.questions.indexOf(question) + 1;
 
                                 return (
                                     <label
@@ -216,13 +263,18 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                                         <input
                                             type="checkbox"
                                             checked={selected}
-                                            onChange={() => toggleQuestion(question.id)}
+                                            onChange={() =>
+                                                toggleQuestion(question.id)
+                                            }
                                         />
 
-                                        <div className={styles.questionIdentity}>
-                                            <strong>Question {questionNumber}</strong>
+                                        <span className={styles.questionIdentity}>
+                                            <strong>
+                                                Question {exam.questions.indexOf(question) + 1}
+                                            </strong>
+
                                             <span>{question.title}</span>
-                                        </div>
+                                        </span>
 
                                         <strong className={styles.score}>
                                             {answer?.correction?.score ?? '—'} / {question.maxScore} pts
@@ -236,6 +288,7 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                     <div className={styles.feedback}>
                         <label htmlFor="review-justification">
                             Reason for requesting a review
+
                             <span className={styles.required}> *</span>
                         </label>
 
@@ -255,11 +308,13 @@ function ExamReview({ exam, user }: ExamReviewProps) {
 
                         <div className={styles.feedbackFooter}>
                             <span id="review-hint">
-                                Refer to specific answers, marking criteria
-                                or point deductions.
+                                Refer to specific answers, marking
+                                criteria or point deductions.
                             </span>
 
-                            <span>{justification.length}/2000</span>
+                            <span>
+                                {justification.length}/2000
+                            </span>
                         </div>
                     </div>
 

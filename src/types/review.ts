@@ -1,4 +1,20 @@
+import type { Correction } from './exam';
+
 export type ReviewStatus = 'pending' | 'in-review' | 'resolved';
+
+export interface ReviewDecisionInput {
+    questionId: number;
+    selectedCriterionIds: number[];
+    deductions: number;
+    justification: string;
+}
+
+export interface ReviewDecision {
+    questionId: number;
+    original: Correction;
+    revised: Correction;
+    justification: string;
+}
 
 export interface ReviewRequest {
     id: string;
@@ -10,4 +26,5 @@ export interface ReviewRequest {
     submittedAt: string;
     resolvedAt?: string;
     response?: string;
+    decisions?: ReviewDecision[];
 }
