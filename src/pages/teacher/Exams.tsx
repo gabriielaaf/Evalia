@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, ArrowUpRight, FileText } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { exams } from '../../data/exams';
+import { useExams } from '../../hooks/useExams';
 import { getExamProgress, getExamStatus, getExamStatusLabel, getStudentCount, getCorrectedAnswers, getTotalAnswers } from '../../utils/exams';
 import type { ExamStatus } from '../../types/exam';
 import Badge from '../../components/common/Badge/Badge';
@@ -21,6 +21,7 @@ function Exams() {
     const [search, setSearch] = useState('');
     const [year, setYear] = useState('all');
     const [status, setStatus] = useState<ExamStatus | 'all'>('all');
+    const { exams } = useExams();
 
     const assignedExams = exams.filter(
         exam => exam.teacherId === user?.id

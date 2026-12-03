@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { exams } from '../../data/exams';
+import { useExams } from '../../hooks/useExams';
 import { getQuestionProgress } from '../../utils/exams';
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
@@ -17,6 +17,8 @@ function QuestionDetails() {
 
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<AnswerFilter>('all');
+
+    const { exams } = useExams();
 
     const exam = exams.find(
         exam => exam.id === Number(examId) && exam.teacherId === user?.id

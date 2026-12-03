@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { exams } from '../../data/exams';
+import { useExams } from '../../hooks/useExams';
 import { getExamProgress, getExamStatus, getExamStatusLabel, getQuestionProgress, getStudentCount, getExamMaxScore, getCorrectedAnswers, getTotalAnswers } from '../../utils/exams';
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
@@ -17,7 +17,8 @@ const statusVariants = {
 function ExamDetails() {
     const { examId } = useParams();
     const { user } = useAuth();
-
+    const { exams } = useExams();
+    
     const exam = exams.find(
         exam => exam.id === Number(examId) && exam.teacherId === user?.id
     );
