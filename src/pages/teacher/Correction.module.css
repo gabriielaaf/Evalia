@@ -1,0 +1,318 @@
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+/* Heading */
+
+.heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.heading h1 {
+    color: var(--color-brand);
+    font-family: var(--font-family-heading);
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    font-weight: var(--font-weight-regular);
+    letter-spacing: -0.035em;
+}
+
+.metadata {
+    margin-bottom: 12px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+/* Workspace */
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+/* Exam document */
+
+.document {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+}
+
+.statement {
+    padding: 28px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.sectionHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.sectionHeading h2,
+.answer h2,
+.criteriaSection h2 {
+    color: var(--color-brand);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+}
+
+.sectionHeading > span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.statement p {
+    line-height: var(--line-height-relaxed);
+    white-space: pre-wrap;
+}
+
+/* Student answer */
+
+.answer {
+    padding: 28px;
+}
+
+.answerContent {
+    min-height: 300px;
+    margin-top: 24px;
+    padding: 32px;
+    border: 1px solid var(--color-border);
+    background-color: #ffffff;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-lg);
+    line-height: 1.9;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Marking panel */
+
+.markingPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 28px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+}
+
+.description {
+    margin-top: 10px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-normal);
+}
+
+/* Criteria */
+
+.criteria {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin-top: 24px;
+    border: none;
+}
+
+.criterion {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    cursor: pointer;
+    transition:
+        background-color var(--transition-fast),
+        border-color var(--transition-fast);
+}
+
+.criterion:hover {
+    border-color: var(--color-brand);
+}
+
+.criterion.selected {
+    border-color: var(--color-brand);
+    background-color: var(--color-primary-light);
+}
+
+.criterion input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
+.criteria:disabled .criterion,
+.criteria:disabled input {
+    cursor: default;
+}
+
+.criterionDescription {
+    flex: 1;
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-normal);
+}
+
+.points {
+    flex-shrink: 0;
+    color: var(--color-brand);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+/* Score */
+
+.scoreSection {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 24px 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.scoreSection > span {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+}
+
+.score {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.score strong {
+    color: var(--color-brand);
+    font-size: 2.5rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+}
+
+.score span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+}
+
+/* Feedback */
+
+.feedbackSection {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.feedbackSection label {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-sm);
+}
+
+.feedbackSection textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 14px;
+    border: 1px solid var(--color-text-secondary);
+    border-radius: var(--radius-md);
+    background-color: #ffffff;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-relaxed);
+    resize: vertical;
+}
+
+.feedbackSection textarea::placeholder {
+    color: var(--color-text-secondary);
+}
+
+.feedbackSection .description {
+    margin-top: 0;
+}
+
+/* Navigation */
+
+.bottomNavigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 24px;
+    border-top: 1px solid var(--color-border);
+}
+
+.backLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-brand);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.backLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* Empty state */
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 64px 24px;
+    text-align: center;
+}
+
+.empty p {
+    color: var(--color-text-secondary);
+}
+
+/* Responsive */
+
+@media (max-width: 1000px) {
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .answerContent {
+        min-height: 220px;
+    }
+}
+
+@media (max-width: 600px) {
+    .statement,
+    .answer,
+    .markingPanel {
+        padding: 20px;
+    }
+
+    .answerContent {
+        padding: 20px;
+    }
+
+    .criterion {
+        padding: 14px 12px;
+    }
+}

@@ -8,6 +8,7 @@ import PortalLayout from './layout/PortalLayout';
 import TeacherExams from './pages/teacher/Exams';
 import TeacherExamDetails from './pages/teacher/ExamDetails';
 import TeacherQuestionDetails from './pages/teacher/QuestionDetails';
+import TeacherCorrection from './pages/teacher/Correction';
 
 function App() {
     return (
@@ -27,7 +28,7 @@ function App() {
                     <Route path="/teacher/exams" element={<TeacherExams />} />
                     <Route path="/teacher/exams/:examId" element={<TeacherExamDetails />} />
                     <Route path="/teacher/exams/:examId/questions/:questionId" element={<TeacherQuestionDetails />} />
-                    <Route path="/teacher/exams/:examId/questions/:questionId/students/:studentId" element={<h1>Exam Correction</h1>} />
+                    <Route path="/teacher/exams/:examId/questions/:questionId/students/:studentId" element={<TeacherCorrection />} />
                 </Route>
             </Route>
 
