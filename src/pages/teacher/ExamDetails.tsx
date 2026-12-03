@@ -6,6 +6,7 @@ import { getExamProgress, getExamStatus, getExamStatusLabel, getQuestionProgress
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import ProgressBar from '../../components/common/ProgressBar/ProgressBar';
+import EmptyState from '../../components/common/EmptyState/EmptyState';
 import ExamPublication from './ExamPublication';
 import styles from './ExamDetails.module.css';
 
@@ -28,20 +29,19 @@ function ExamDetails() {
 
     if (!exam) {
         return (
-            <div className={styles.empty}>
-                <h1>Exam not found</h1>
-
-                <p>
-                    This exam is unavailable or has not been assigned to you.
-                </p>
-
-                <Link
-                    to="/teacher/exams"
-                    className={styles.action}
-                >
-                    Back to my exams
-                </Link>
-            </div>
+            <EmptyState
+                headingLevel={1}
+                title="Exam unavailable"
+                description="This exam could not be found or has not been assigned to you."
+                action={
+                    <Link
+                        to="/teacher/exams"
+                        className={styles.action}
+                    >
+                        Back to my exams
+                    </Link>
+                }
+            />
         );
     }
 
@@ -83,16 +83,19 @@ function ExamDetails() {
                 <div className={styles.details}>
                     <div className={styles.detail}>
                         <span>Candidates</span>
+
                         <strong>{getStudentCount(exam)}</strong>
                     </div>
 
                     <div className={styles.detail}>
                         <span>Questions</span>
+
                         <strong>{exam.questions.length}</strong>
                     </div>
 
                     <div className={styles.detail}>
                         <span>Maximum score</span>
+
                         <strong>{getExamMaxScore(exam)} pts</strong>
                     </div>
 
@@ -136,109 +139,116 @@ function ExamDetails() {
                     </h2>
 
                     <span className={styles.count}>
-                        {exam.questions.length} questions
+                        {exam.questions.length} {exam.questions.length === 1 ? 'question' : 'questions'}
                     </span>
                 </div>
 
-                <div className={styles.tableContainer}>
-                    <table className={styles.table}>
-                        <thead>
-                            <tr>
-                                <th scope="col">Question</th>
-                                <th scope="col">Maximum score</th>
-                                <th scope="col">Candidates</th>
-                                <th scope="col">Marking progress</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Action</th>
-                            </tr>
-                        </thead>
+                {exam.questions.length > 0 ? (
+                    <div className={styles.tableContainer}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Question</th>
+                                    <th scope="col">Maximum score</th>
+                                    <th scope="col">Candidates</th>
+                                    <th scope="col">Marking progress</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
 
-                        <tbody>
-                            {exam.questions.map((question, index) => {
-                                const corrected = question.answers.filter(
-                                    answer => answer.correction !== null
-                                ).length;
+                            <tbody>
+                                {exam.questions.map((question, index) => {
+                                    const corrected = question.answers.filter(
+                                        answer => answer.correction !== null
+                                    ).length;
 
-                                const total = question.answers.length;
-                                const questionProgress = getQuestionProgress(question);
+                                    const total = question.answers.length;
+                                    const questionProgress = getQuestionProgress(question);
 
-                                const questionStatus =
-                                    corrected === 0
-                                        ? 'pending'
-                                        : corrected === total
-                                            ? 'completed'
-                                            : 'in-progress';
+                                    const questionStatus =
+                                        corrected === 0
+                                            ? 'pending'
+                                            : corrected === total
+                                                ? 'completed'
+                                                : 'in-progress';
 
-                                return (
-                                    <tr key={question.id}>
-                                        <td>
-                                            <div className={styles.identity}>
-                                                <span className={styles.number}>
-                                                    {String(index + 1).padStart(2, '0')}
-                                                </span>
+                                    return (
+                                        <tr key={question.id}>
+                                            <td>
+                                                <div className={styles.identity}>
+                                                    <span className={styles.number}>
+                                                        {String(index + 1).padStart(2, '0')}
+                                                    </span>
 
-                                                <div>
-                                                    <strong>
-                                                        {question.title}
-                                                    </strong>
+                                                    <div>
+                                                        <strong>
+                                                            {question.title}
+                                                        </strong>
 
-                                                    <span>
-                                                        Question {index + 1}
+                                                        <span>
+                                                            Question {index + 1}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            <td>{question.maxScore} pts</td>
+
+                                            <td>{total}</td>
+
+                                            <td>
+                                                <div className={styles.tableProgress}>
+                                                    <ProgressBar
+                                                        value={questionProgress}
+                                                        size="small"
+                                                        variant={
+                                                            questionStatus === 'completed'
+                                                                ? 'success'
+                                                                : 'primary'
+                                                        }
+                                                    />
+
+                                                    <span className={styles.caption}>
+                                                        {corrected} of {total} corrected
                                                     </span>
                                                 </div>
-                                            </div>
-                                        </td>
+                                            </td>
 
-                                        <td>{question.maxScore} pts</td>
+                                            <td>
+                                                <Badge
+                                                    variant={statusVariants[questionStatus]}
+                                                >
+                                                    {getExamStatusLabel(questionStatus)}
+                                                </Badge>
+                                            </td>
 
-                                        <td>{total}</td>
+                                            <td>
+                                                <Link
+                                                    to={`/teacher/exams/${exam.id}/questions/${question.id}`}
+                                                    className={styles.action}
+                                                    aria-label={`View question ${index + 1}: ${question.title}`}
+                                                >
+                                                    View question
 
-                                        <td>
-                                            <div className={styles.tableProgress}>
-                                                <ProgressBar
-                                                    value={questionProgress}
-                                                    size="small"
-                                                    variant={
-                                                        questionStatus === 'completed'
-                                                            ? 'success'
-                                                            : 'primary'
-                                                    }
-                                                />
-
-                                                <span className={styles.caption}>
-                                                    {corrected} of {total} corrected
-                                                </span>
-                                            </div>
-                                        </td>
-
-                                        <td>
-                                            <Badge
-                                                variant={statusVariants[questionStatus]}
-                                            >
-                                                {getExamStatusLabel(questionStatus)}
-                                            </Badge>
-                                        </td>
-
-                                        <td>
-                                            <Link
-                                                to={`/teacher/exams/${exam.id}/questions/${question.id}`}
-                                                className={styles.action}
-                                                aria-label={`View question ${index + 1}: ${question.title}`}
-                                            >
-                                                View question
-
-                                                <ArrowRight
-                                                    size={16}
-                                                    aria-hidden="true"
-                                                />
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+                                                    <ArrowRight
+                                                        size={16}
+                                                        aria-hidden="true"
+                                                    />
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <EmptyState
+                        title="No questions available"
+                        description="There are no questions associated with this exam yet."
+                    />
+                )}
             </section>
 
             <ExamPublication

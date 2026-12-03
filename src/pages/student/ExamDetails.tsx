@@ -6,6 +6,7 @@ import { getStudentExams, getStudentQuestions, getStudentScore, getStudentMaxSco
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
+import EmptyState from '../../components/common/EmptyState/EmptyState';
 import ExamReview from './ExamReview';
 import styles from './Student.module.css';
 
@@ -22,14 +23,19 @@ function ExamDetails() {
 
     if (!exam) {
         return (
-            <div className={styles.empty}>
-                <h1>Exam not found</h1>
-                <p>This exam is not available to your account.</p>
-
-                <Link to="/student/exams" className={styles.action}>
-                    Back to my exams
-                </Link>
-            </div>
+            <EmptyState
+                headingLevel={1}
+                title="Exam unavailable"
+                description="This exam could not be found or is not available to your account."
+                action={
+                    <Link
+                        to="/student/exams"
+                        className={styles.action}
+                    >
+                        Back to my exams
+                    </Link>
+                }
+            />
         );
     }
 
@@ -41,8 +47,13 @@ function ExamDetails() {
         <div className={styles.page}>
             <Breadcrumbs
                 items={[
-                    { label: 'My exams', to: '/student/exams' },
-                    { label: `${exam.subject} · ${exam.year} · ${exam.phase}` },
+                    {
+                        label: 'My exams',
+                        to: '/student/exams',
+                    },
+                    {
+                        label: `${exam.subject} · ${exam.year} · ${exam.phase}`,
+                    },
                 ]}
             />
 
@@ -55,24 +66,36 @@ function ExamDetails() {
                     <h1>{exam.subject}</h1>
                 </div>
 
-                <Badge variant={exam.resultsPublished ? 'success' : 'neutral'}>
+                <Badge
+                    variant={
+                        exam.resultsPublished
+                            ? 'success'
+                            : 'neutral'
+                    }
+                >
                     {exam.resultsPublished
                         ? 'Results published'
                         : 'Awaiting results'}
                 </Badge>
             </header>
 
-            <section className={styles.statistics} aria-label="Exam overview">
+            <section
+                className={styles.statistics}
+                aria-label="Exam overview"
+            >
                 <div className={styles.stat}>
                     <span>Final score</span>
 
                     <strong>
-                        {score !== null ? `${score} / ${maxScore}` : '—'}
+                        {score !== null
+                            ? `${score} / ${maxScore}`
+                            : '—'}
                     </strong>
                 </div>
 
                 <div className={styles.stat}>
                     <span>Questions</span>
+
                     <strong>{questions.length}</strong>
                 </div>
 
@@ -86,10 +109,13 @@ function ExamDetails() {
             </section>
 
             {!exam.resultsPublished && (
-                <Alert variant="info" title="Results not yet available">
+                <Alert
+                    variant="info"
+                    title="Results not yet available"
+                >
                     You can consult your submitted answers.
-                    Grades and feedback will be available once the results
-                    are published.
+                    Grades and feedback will be available once
+                    the results are published.
                 </Alert>
             )}
 
@@ -98,67 +124,77 @@ function ExamDetails() {
                     <h2>Questions</h2>
                 </div>
 
-                <div className={styles.tableContainer}>
-                    <table className={styles.table}>
-                        <thead>
-                            <tr>
-                                <th scope="col">Question</th>
-                                <th scope="col">Maximum score</th>
-                                <th scope="col">Awarded score</th>
-                                <th scope="col">Action</th>
-                            </tr>
-                        </thead>
+                {questions.length > 0 ? (
+                    <div className={styles.tableContainer}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Question</th>
+                                    <th scope="col">Maximum score</th>
+                                    <th scope="col">Awarded score</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
 
-                        <tbody>
-                            {questions.map(({ question, answer }) => {
-                                const questionNumber =
-                                    exam.questions.indexOf(question) + 1;
+                            <tbody>
+                                {questions.map(({ question, answer }) => {
+                                    const questionNumber =
+                                        exam.questions.indexOf(question) + 1;
 
-                                return (
-                                    <tr key={question.id}>
-                                        <td>
-                                            <div className={styles.identity}>
-                                                <strong>{question.title}</strong>
+                                    return (
+                                        <tr key={question.id}>
+                                            <td>
+                                                <div className={styles.identity}>
+                                                    <strong>
+                                                        {question.title}
+                                                    </strong>
 
-                                                <span>
-                                                    Question {questionNumber}
-                                                </span>
-                                            </div>
-                                        </td>
+                                                    <span>
+                                                        Question {questionNumber}
+                                                    </span>
+                                                </div>
+                                            </td>
 
-                                        <td>{question.maxScore} pts</td>
+                                            <td>
+                                                {question.maxScore} pts
+                                            </td>
 
-                                        <td className={styles.score}>
-                                            {exam.resultsPublished && answer.correction
-                                                ? `${answer.correction.score} / ${question.maxScore}`
-                                                : '—'}
-                                        </td>
-
-                                        <td>
-                                            <Link
-                                                to={`/student/exams/${exam.id}/questions/${question.id}`}
-                                                className={styles.action}
-                                                aria-label={`View question ${questionNumber}: ${question.title}`}
-                                            >
+                                            <td className={styles.score}>
                                                 {exam.resultsPublished && answer.correction
-                                                    ? 'View correction'
-                                                    : 'View answer'}
+                                                    ? `${answer.correction.score} / ${question.maxScore}`
+                                                    : '—'}
+                                            </td>
 
-                                                <ArrowRight
-                                                    size={16}
-                                                    aria-hidden="true"
-                                                />
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+                                            <td>
+                                                <Link
+                                                    to={`/student/exams/${exam.id}/questions/${question.id}`}
+                                                    className={styles.action}
+                                                    aria-label={`View question ${questionNumber}: ${question.title}`}
+                                                >
+                                                    {exam.resultsPublished && answer.correction
+                                                        ? 'View correction'
+                                                        : 'View answer'}
+
+                                                    <ArrowRight
+                                                        size={16}
+                                                        aria-hidden="true"
+                                                    />
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <EmptyState
+                        title="No answers available"
+                        description="Your submitted answers are not available for this exam."
+                    />
+                )}
             </section>
 
-            {/* Exam review request */}
             <ExamReview
                 key={`${exam.id}-${user.id}`}
                 exam={exam}

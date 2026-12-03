@@ -10,6 +10,7 @@ import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Button from '../../components/common/Button/Button';
 import ProgressBar from '../../components/common/ProgressBar/ProgressBar';
+import EmptyState from '../../components/common/EmptyState/EmptyState';
 import styles from './ExamDetails.module.css';
 
 type AnswerFilter = 'all' | CorrectionStatus;
@@ -48,17 +49,19 @@ function QuestionDetails() {
 
     if (!exam || !question) {
         return (
-            <div className={styles.empty}>
-                <h1>Question not found</h1>
-                <p>This question is unavailable.</p>
-
-                <Link
-                    to="/teacher/exams"
-                    className={styles.action}
-                >
-                    Back to my exams
-                </Link>
-            </div>
+            <EmptyState
+                headingLevel={1}
+                title="Question not found"
+                description="This question is unavailable or has not been assigned to you."
+                action={
+                    <Link
+                        to="/teacher/exams"
+                        className={styles.action}
+                    >
+                        Back to my exams
+                    </Link>
+                }
+            />
         );
     }
 
@@ -357,24 +360,24 @@ function QuestionDetails() {
                         </table>
                     </div>
                 ) : (
-                    <div className={styles.empty}>
-                        <h2>No answers found</h2>
-
-                        <p>
-                            {answers.length === 0
+                    <EmptyState
+                        title="No answers found"
+                        description={
+                            answers.length === 0
                                 ? 'There are no candidate answers for this question.'
-                                : 'Try adjusting your search or filter.'}
-                        </p>
-
-                        {answers.length > 0 && (
-                            <Button
-                                variant="outline"
-                                onClick={clearFilters}
-                            >
-                                Clear filters
-                            </Button>
-                        )}
-                    </div>
+                                : 'No candidates match your current search or filters.'
+                        }
+                        action={
+                            answers.length > 0 && (
+                                <Button
+                                    variant="outline"
+                                    onClick={clearFilters}
+                                >
+                                    Clear filters
+                                </Button>
+                            )
+                        }
+                    />
                 )}
             </section>
         </div>
