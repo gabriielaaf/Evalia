@@ -60,6 +60,24 @@ function PortalLayout() {
                                 Review requests
                             </NavLink>
                         )}
+
+                        <NavLink
+                            to={`/${user.role}/help`}
+                            className={({ isActive }) =>
+                                `${styles.navLink} ${isActive ? styles.active : ''}`
+                            }
+                        >
+                            Help
+                        </NavLink>
+
+                        <NavLink
+                            to={`/${user.role}/profile`}
+                            className={({ isActive }) =>
+                                `${styles.navLink} ${isActive ? styles.active : ''}`
+                            }
+                        >
+                            Profile
+                        </NavLink>
                     </nav>
 
                     <div className={styles.account}>

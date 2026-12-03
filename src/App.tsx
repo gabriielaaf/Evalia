@@ -23,6 +23,9 @@ import StudentExams from './pages/student/Exams';
 import StudentExamDetails from './pages/student/ExamDetails';
 import StudentQuestionDetails from './pages/student/QuestionDetails';
 
+import Profile from './pages/account/Profile';
+import Help from './pages/account/Help';
+
 import NotFound from './pages/errors/NotFound';
 import RouteError from './pages/errors/RouteError';
 
@@ -92,6 +95,16 @@ const router = createBrowserRouter(
                         path="/teacher/reviews/:reviewId"
                         element={<TeacherReviewDetails />}
                     />
+
+                    <Route
+                        path="/teacher/profile"
+                        element={<Profile />}
+                    />
+
+                    <Route
+                        path="/teacher/help"
+                        element={<Help />}
+                    />
                 </Route>
             </Route>
 
@@ -112,6 +125,16 @@ const router = createBrowserRouter(
                     <Route
                         path="/student/exams/:examId/questions/:questionId"
                         element={<StudentQuestionDetails />}
+                    />
+
+                    <Route
+                        path="/student/profile"
+                        element={<Profile />}
+                    />
+
+                    <Route
+                        path="/student/help"
+                        element={<Help />}
                     />
                 </Route>
             </Route>
