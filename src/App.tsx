@@ -9,6 +9,9 @@ import TeacherExams from './pages/teacher/Exams';
 import TeacherExamDetails from './pages/teacher/ExamDetails';
 import TeacherQuestionDetails from './pages/teacher/QuestionDetails';
 import TeacherCorrection from './pages/teacher/Correction';
+import StudentExams from './pages/student/Exams';
+import StudentExamDetails from './pages/student/ExamDetails';
+import StudentQuestionDetails from './pages/student/QuestionDetails';
 
 function App() {
     return (
@@ -35,9 +38,9 @@ function App() {
             {/* Student portal */}
             <Route element={<ProtectedRoute role="student" />}>
                 <Route element={<PortalLayout />}>
-                    <Route path="/student/exams" element={<h1>My exams</h1>} />
-                    <Route path="/student/exams/:examId" element={<h1>Exam Details</h1>} />
-                    <Route path="/student/exams/:examId/questions/:questionId" element={<h1>Question Details</h1>} />
+                    <Route path="/student/exams" element={<StudentExams />} />
+                    <Route path="/student/exams/:examId" element={<StudentExamDetails />} />
+                    <Route path="/student/exams/:examId/questions/:questionId" element={<StudentQuestionDetails />} />
                 </Route>
             </Route>
 
