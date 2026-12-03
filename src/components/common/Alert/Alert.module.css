@@ -1,50 +1,33 @@
 .alert {
     display: flex;
     align-items: flex-start;
-    gap: var(--spacing-3);
-    padding: var(--spacing-4);
+    gap: 12px;
+    padding: 16px;
     border: 1px solid currentColor;
     border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-normal);
 }
 
 .icon {
     flex-shrink: 0;
+    margin-top: 1px;
 }
 
 .content {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--spacing-1);
+    gap: 6px;
     min-width: 0;
 }
 
 .title {
-    font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
 }
 
 .message {
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-normal);
-}
-
-.close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: inherit;
-}
-
-.close:hover {
-    background-color: rgb(0 0 0 / 5%);
+    overflow-wrap: anywhere;
 }
 
 .success {
@@ -65,4 +48,28 @@
 .info {
     color: var(--color-info);
     background-color: var(--color-info-light);
+}
+
+.closeButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    margin: -6px -6px -6px 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.closeButton:hover {
+    background-color: rgb(0 0 0 / 6%);
+}
+
+.closeButton:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }

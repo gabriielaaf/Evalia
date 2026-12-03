@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { usePageAccessibility } from '../hooks/usePageAccessibility';
 import { getDashboardPath } from '../utils/auth';
 import Logo from '../components/common/Logo/Logo';
 import LogoutButton from '../components/common/LogoutButton';
@@ -7,6 +8,7 @@ import styles from './PortalLayout.module.css';
 
 function PortalLayout() {
     const { user } = useAuth();
+    const mainRef = usePageAccessibility();
 
     if (!user) return null;
 
@@ -14,13 +16,24 @@ function PortalLayout() {
 
     return (
         <div className={styles.page}>
-            <a href="#main-content" className={styles.skipLink}>
+            <a
+                href="#main-content"
+                className={styles.skipLink}
+                onClick={event => {
+                    event.preventDefault();
+                    mainRef.current?.focus();
+                }}
+            >
                 Skip to content
             </a>
 
             <header className={styles.header}>
                 <div className={styles.headerContainer}>
-                    <NavLink to={dashboardPath} className={styles.brand}>
+                    <NavLink
+                        to={dashboardPath}
+                        className={styles.brand}
+                        aria-label="Evalia — My exams"
+                    >
                         <Logo size="medium" />
                     </NavLink>
 
@@ -67,13 +80,20 @@ function PortalLayout() {
                 </div>
             </header>
 
-            <main id="main-content" className={styles.main}>
+            <main
+                id="main-content"
+                ref={mainRef}
+                tabIndex={-1}
+                className={styles.main}
+            >
                 <Outlet />
             </main>
 
             <footer className={styles.footer}>
                 <div className={styles.footerContainer}>
-                    <span>© {new Date().getFullYear()} Evalia</span>
+                    <span>
+                        © {new Date().getFullYear()} Evalia
+                    </span>
 
                     <span>
                         National Exam Assessment Platform

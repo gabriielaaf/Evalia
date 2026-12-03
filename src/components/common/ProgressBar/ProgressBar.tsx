@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import styles from './ProgressBar.module.css';
 
 interface ProgressBarProps {
@@ -17,20 +18,39 @@ function ProgressBar({
     variant = 'primary',
     size = 'medium',
 }: ProgressBarProps) {
-    const safeMax = Math.max(1, max);
-    const safeValue = Math.min(Math.max(value, 0), safeMax);
-    const percentage = Math.round((safeValue / safeMax) * 100);
+    const labelId = useId();
+
+    const safeMax =
+        Number.isFinite(max) && max > 0
+            ? max
+            : 100;
+
+    const safeValue = Number.isFinite(value)
+        ? Math.min(Math.max(value, 0), safeMax)
+        : 0;
+
+    const percentage = Math.round(
+        (safeValue / safeMax) * 100
+    );
 
     return (
-        <div className={styles.container}>
+        <div className={`${styles.container} ${styles[size]}`}>
             {(label || showPercentage) && (
                 <div className={styles.header}>
                     {label && (
-                        <span className={styles.label}>{label}</span>
+                        <span
+                            id={labelId}
+                            className={styles.label}
+                        >
+                            {label}
+                        </span>
                     )}
 
                     {showPercentage && (
-                        <span className={styles.percentage}>
+                        <span
+                            className={styles.percentage}
+                            aria-hidden="true"
+                        >
                             {percentage}%
                         </span>
                     )}
@@ -38,12 +58,14 @@ function ProgressBar({
             )}
 
             <div
-                className={`${styles.track} ${styles[size]}`}
+                className={styles.track}
                 role="progressbar"
-                aria-label={label || 'Progress'}
+                aria-label={label ? undefined : 'Marking progress'}
+                aria-labelledby={label ? labelId : undefined}
                 aria-valuemin={0}
                 aria-valuemax={safeMax}
                 aria-valuenow={safeValue}
+                aria-valuetext={`${percentage}% complete`}
             >
                 <div
                     className={`${styles.fill} ${styles[variant]}`}

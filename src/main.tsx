@@ -8,6 +8,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/libre-baskerville/400.css';
 import '@fontsource/libre-baskerville/700.css';
 import './index.css';
+import './styles/accessibility.css';
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>

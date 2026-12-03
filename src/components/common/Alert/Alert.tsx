@@ -1,9 +1,15 @@
-import { CircleCheck, CircleAlert, TriangleAlert, Info, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CircleCheck, CircleAlert, Info, TriangleAlert, X } from 'lucide-react';
 import styles from './Alert.module.css';
 
+type AlertVariant =
+    | 'success'
+    | 'warning'
+    | 'error'
+    | 'info';
+
 interface AlertProps {
-    variant?: 'success' | 'warning' | 'error' | 'info';
+    variant?: AlertVariant;
     title?: string;
     children: ReactNode;
     onClose?: () => void;
@@ -28,25 +34,44 @@ function Alert({
         <div
             className={`${styles.alert} ${styles[variant]}`}
             role={variant === 'error' ? 'alert' : 'status'}
+            aria-atomic="true"
         >
-            <Icon size={20} className={styles.icon} aria-hidden="true" />
+            <Icon
+                size={20}
+                className={styles.icon}
+                aria-hidden="true"
+            />
 
             <div className={styles.content}>
+                <span className="sr-only">
+                    {variant === 'error'
+                        ? 'Error: '
+                        : variant === 'warning'
+                            ? 'Warning: '
+                            : variant === 'success'
+                                ? 'Success: '
+                                : 'Information: '}
+                </span>
+
                 {title && (
-                    <span className={styles.title}>{title}</span>
+                    <strong className={styles.title}>
+                        {title}
+                    </strong>
                 )}
 
-                <div className={styles.message}>{children}</div>
+                <div className={styles.message}>
+                    {children}
+                </div>
             </div>
 
             {onClose && (
                 <button
                     type="button"
-                    className={styles.close}
+                    className={styles.closeButton}
+                    aria-label="Dismiss message"
                     onClick={onClose}
-                    aria-label="Dismiss notification"
                 >
-                    <X size={18} />
+                    <X size={18} aria-hidden="true" />
                 </button>
             )}
         </div>
