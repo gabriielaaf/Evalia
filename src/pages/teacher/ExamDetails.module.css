@@ -304,6 +304,15 @@
     color: var(--color-brand);
 }
 
+/* Candidate activity */
+
+.activity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    white-space: nowrap;
+}
+
 /* Responsive */
 
 @media (max-width: 760px) {

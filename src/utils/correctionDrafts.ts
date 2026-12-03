@@ -1,3 +1,5 @@
+import type { Exam, Question, StudentAnswer } from '../types/exam';
+
 export interface CorrectionDraft {
     selectedCriteria: number[];
     deductions: string;
@@ -5,6 +7,12 @@ export interface CorrectionDraft {
     savedAt: string;
     baseCorrectedAt: string | null;
 }
+
+export type CorrectionStatus =
+    | 'pending'
+    | 'draft'
+    | 'corrected'
+    | 'pending-changes';
 
 function getDraftKey(
     examId: number,
@@ -65,4 +73,53 @@ export function clearCorrectionDraft(
     localStorage.removeItem(
         getDraftKey(examId, questionId, studentId)
     );
+}
+
+export function getCorrectionStatus(
+    exam: Exam,
+    question: Question,
+    answer: StudentAnswer
+): CorrectionStatus {
+    if (exam.resultsPublished) {
+        return answer.correction ? 'corrected' : 'pending';
+    }
+
+    const draft = loadCorrectionDraft(
+        exam.id,
+        question.id,
+        answer.studentId,
+        answer.correction?.correctedAt ?? null
+    );
+
+    if (answer.correction && draft) {
+        return 'pending-changes';
+    }
+
+    if (answer.correction) {
+        return 'corrected';
+    }
+
+    if (draft) {
+        return 'draft';
+    }
+
+    return 'pending';
+}
+
+export function getCorrectionStatusLabel(
+    status: CorrectionStatus
+): string {
+    switch (status) {
+        case 'pending':
+            return 'Not corrected';
+
+        case 'draft':
+            return 'Draft';
+
+        case 'corrected':
+            return 'Corrected';
+
+        case 'pending-changes':
+            return 'Corrected — pending changes';
+    }
 }

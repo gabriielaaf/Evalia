@@ -4,24 +4,42 @@ import { ArrowRight, Search } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
 import { getQuestionProgress } from '../../utils/exams';
+import { getCorrectionStatus, getCorrectionStatusLabel, loadCorrectionDraft } from '../../utils/correctionDrafts';
+import type { CorrectionStatus } from '../../utils/correctionDrafts';
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
+import Button from '../../components/common/Button/Button';
 import ProgressBar from '../../components/common/ProgressBar/ProgressBar';
 import styles from './ExamDetails.module.css';
 
-type AnswerFilter = 'all' | 'corrected' | 'pending';
+type AnswerFilter = 'all' | CorrectionStatus;
+
+const statusVariants = {
+    pending: 'neutral',
+    draft: 'warning',
+    corrected: 'success',
+    'pending-changes': 'warning',
+} as const;
+
+const actionLabels = {
+    pending: 'Correct answer',
+    draft: 'Resume correction',
+    corrected: 'Review correction',
+    'pending-changes': 'Resume editing',
+};
 
 function QuestionDetails() {
     const { examId, questionId } = useParams();
     const { user } = useAuth();
+    const { exams } = useExams();
 
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<AnswerFilter>('all');
 
-    const { exams } = useExams();
-
     const exam = exams.find(
-        exam => exam.id === Number(examId) && exam.teacherId === user?.id
+        exam =>
+            exam.id === Number(examId) &&
+            exam.teacherId === user?.id
     );
 
     const question = exam?.questions.find(
@@ -34,7 +52,10 @@ function QuestionDetails() {
                 <h1>Question not found</h1>
                 <p>This question is unavailable.</p>
 
-                <Link to="/teacher/exams" className={styles.action}>
+                <Link
+                    to="/teacher/exams"
+                    className={styles.action}
+                >
                     Back to my exams
                 </Link>
             </div>
@@ -43,36 +64,79 @@ function QuestionDetails() {
 
     const questionNumber = exam.questions.indexOf(question) + 1;
 
-    const correctedCount = question.answers.filter(
-        answer => answer.correction !== null
+    const answers = question.answers.map(answer => ({
+        answer,
+        status: getCorrectionStatus(exam, question, answer),
+        draft: exam.resultsPublished
+            ? null
+            : loadCorrectionDraft(
+                exam.id,
+                question.id,
+                answer.studentId,
+                answer.correction?.correctedAt ?? null
+            ),
+    }));
+
+    const correctedCount = answers.filter(
+        ({ answer }) => answer.correction !== null
     ).length;
 
-    const pendingCount = question.answers.length - correctedCount;
+    const pendingCount = answers.length - correctedCount;
+
+    const draftCount = answers.filter(
+        ({ status }) =>
+            status === 'draft' ||
+            status === 'pending-changes'
+    ).length;
+
     const progress = getQuestionProgress(question);
 
-    const filteredAnswers = question.answers.filter(answer => {
+    const filteredAnswers = answers.filter(({ answer, status }) => {
         const matchesSearch = answer.candidateCode
             .toLowerCase()
             .includes(search.trim().toLowerCase());
 
         const matchesFilter =
-            filter === 'all' ||
-            (filter === 'corrected' && answer.correction !== null) ||
-            (filter === 'pending' && answer.correction === null);
+            filter === 'all' || status === filter;
 
         return matchesSearch && matchesFilter;
     });
+
+    function clearFilters() {
+        setSearch('');
+        setFilter('all');
+    }
+
+    function formatDate(date: string): string {
+        return new Date(date).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+    }
+
+    function formatTime(date: string): string {
+        return new Date(date).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    }
 
     return (
         <div className={styles.page}>
             <Breadcrumbs
                 items={[
-                    { label: 'My exams', to: '/teacher/exams' },
+                    {
+                        label: 'My exams',
+                        to: '/teacher/exams',
+                    },
                     {
                         label: `${exam.subject} · ${exam.year} · ${exam.phase}`,
                         to: `/teacher/exams/${exam.id}`,
                     },
-                    { label: `Question ${questionNumber}` },
+                    {
+                        label: `Question ${questionNumber}`,
+                    },
                 ]}
             />
 
@@ -92,29 +156,37 @@ function QuestionDetails() {
 
             <section className={styles.statement}>
                 <h2>Question statement</h2>
+
                 <p>{question.statement}</p>
             </section>
 
-            <section className={styles.overview} aria-label="Marking overview">
+            <section
+                className={styles.overview}
+                aria-label="Marking overview"
+            >
                 <div className={styles.details}>
                     <div className={styles.detail}>
                         <span>Total candidates</span>
-                        <strong>{question.answers.length}</strong>
+
+                        <strong>{answers.length}</strong>
                     </div>
 
                     <div className={styles.detail}>
                         <span>Corrected</span>
+
                         <strong>{correctedCount}</strong>
                     </div>
 
                     <div className={styles.detail}>
                         <span>Awaiting correction</span>
+
                         <strong>{pendingCount}</strong>
                     </div>
 
                     <div className={styles.detail}>
-                        <span>Maximum score</span>
-                        <strong>{question.maxScore} pts</strong>
+                        <span>Unsubmitted drafts</span>
+
+                        <strong>{draftCount}</strong>
                     </div>
                 </div>
 
@@ -130,16 +202,30 @@ function QuestionDetails() {
                     />
 
                     <p>
-                        {correctedCount} of {question.answers.length} answers corrected
+                        {correctedCount} of {answers.length} answers corrected
                     </p>
+
+                    {draftCount > 0 && (
+                        <p>
+                            {draftCount} {draftCount === 1 ? 'draft' : 'drafts'} awaiting submission.
+                        </p>
+                    )}
                 </div>
             </section>
 
-            <section className={styles.section} aria-labelledby="answers-title">
+            <section
+                className={styles.section}
+                aria-labelledby="answers-title"
+            >
                 <div className={styles.sectionHeading}>
-                    <h2 id="answers-title">Candidate answers</h2>
+                    <h2 id="answers-title">
+                        Candidate answers
+                    </h2>
 
-                    <span className={styles.count} aria-live="polite">
+                    <span
+                        className={styles.count}
+                        aria-live="polite"
+                    >
                         {filteredAnswers.length} {filteredAnswers.length === 1 ? 'answer' : 'answers'}
                     </span>
                 </div>
@@ -153,7 +239,9 @@ function QuestionDetails() {
                             placeholder="Search candidate code..."
                             aria-label="Search candidate code"
                             value={search}
-                            onChange={event => setSearch(event.target.value)}
+                            onChange={event =>
+                                setSearch(event.target.value)
+                            }
                         />
                     </div>
 
@@ -165,9 +253,25 @@ function QuestionDetails() {
                             setFilter(event.target.value as AnswerFilter)
                         }
                     >
-                        <option value="all">All answers</option>
-                        <option value="pending">Awaiting correction</option>
-                        <option value="corrected">Corrected</option>
+                        <option value="all">
+                            All answers
+                        </option>
+
+                        <option value="pending">
+                            Not corrected
+                        </option>
+
+                        <option value="draft">
+                            Draft
+                        </option>
+
+                        <option value="corrected">
+                            Corrected
+                        </option>
+
+                        <option value="pending-changes">
+                            Corrected — pending changes
+                        </option>
                     </select>
                 </div>
 
@@ -178,79 +282,98 @@ function QuestionDetails() {
                                 <tr>
                                     <th scope="col">Candidate code</th>
                                     <th scope="col">Status</th>
-                                    <th scope="col">Score</th>
-                                    <th scope="col">Last corrected</th>
+                                    <th scope="col">Submitted score</th>
+                                    <th scope="col">Last activity</th>
                                     <th scope="col">Action</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                {filteredAnswers.map(answer => (
-                                    <tr key={answer.studentId}>
-                                        <td>
-                                            <strong>{answer.candidateCode}</strong>
-                                        </td>
+                                {filteredAnswers.map(({ answer, status, draft }) => {
+                                    const activityDate =
+                                        draft?.savedAt ??
+                                        answer.correction?.correctedAt;
 
-                                        <td>
-                                            <Badge
-                                                variant={answer.correction ? 'success' : 'neutral'}
-                                            >
+                                    const action = exam.resultsPublished
+                                        ? 'View correction'
+                                        : actionLabels[status];
+
+                                    return (
+                                        <tr key={answer.studentId}>
+                                            <td>
+                                                <strong>
+                                                    {answer.candidateCode}
+                                                </strong>
+                                            </td>
+
+                                            <td>
+                                                <Badge variant={statusVariants[status]}>
+                                                    {getCorrectionStatusLabel(status)}
+                                                </Badge>
+                                            </td>
+
+                                            <td className={styles.score}>
                                                 {answer.correction
-                                                    ? 'Corrected'
-                                                    : 'Not corrected'}
-                                            </Badge>
-                                        </td>
+                                                    ? `${answer.correction.score} / ${question.maxScore}`
+                                                    : `— / ${question.maxScore}`}
+                                            </td>
 
-                                        <td className={styles.score}>
-                                            {answer.correction
-                                                ? `${answer.correction.score} / ${question.maxScore}`
-                                                : `— / ${question.maxScore}`}
-                                        </td>
+                                            <td>
+                                                {activityDate ? (
+                                                    <div className={styles.activity}>
+                                                        <span>
+                                                            {formatDate(activityDate)}
+                                                        </span>
 
-                                        <td>
-                                            {answer.correction
-                                                ? new Date(answer.correction.correctedAt).toLocaleDateString('en-GB', {
-                                                    day: 'numeric',
-                                                    month: 'short',
-                                                    year: 'numeric',
-                                                })
-                                                : '—'}
-                                        </td>
+                                                        <span className={styles.caption}>
+                                                            {draft
+                                                                ? `Draft saved at ${formatTime(activityDate)}`
+                                                                : `Submitted at ${formatTime(activityDate)}`}
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    '—'
+                                                )}
+                                            </td>
 
-                                        <td>
-                                            <Link
-                                                to={`/teacher/exams/${exam.id}/questions/${question.id}/students/${answer.studentId}`}
-                                                className={styles.action}
-                                                aria-label={`${answer.correction ? 'Review' : 'Correct'} answer for candidate ${answer.candidateCode}`}
-                                            >
-                                                {answer.correction
-                                                    ? 'Review correction'
-                                                    : 'Correct answer'}
+                                            <td>
+                                                <Link
+                                                    to={`/teacher/exams/${exam.id}/questions/${question.id}/students/${answer.studentId}`}
+                                                    className={styles.action}
+                                                    aria-label={`${action} for candidate ${answer.candidateCode}`}
+                                                >
+                                                    {action}
 
-                                                <ArrowRight size={16} aria-hidden="true" />
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))}
+                                                    <ArrowRight
+                                                        size={16}
+                                                        aria-hidden="true"
+                                                    />
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
                 ) : (
                     <div className={styles.empty}>
                         <h2>No answers found</h2>
-                        <p>Try adjusting your search or filter.</p>
 
-                        <button
-                            type="button"
-                            className={styles.action}
-                            onClick={() => {
-                                setSearch('');
-                                setFilter('all');
-                            }}
-                            style={{ border: 'none', background: 'transparent' }}
-                        >
-                            Clear filters
-                        </button>
+                        <p>
+                            {answers.length === 0
+                                ? 'There are no candidate answers for this question.'
+                                : 'Try adjusting your search or filter.'}
+                        </p>
+
+                        {answers.length > 0 && (
+                            <Button
+                                variant="outline"
+                                onClick={clearFilters}
+                            >
+                                Clear filters
+                            </Button>
+                        )}
                     </div>
                 )}
             </section>
