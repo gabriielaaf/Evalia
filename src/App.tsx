@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import Logo from './components/common/Logo/Logo';
 
 function App() {
     return (
@@ -7,7 +8,7 @@ function App() {
             <Route path="/" element={<Navigate to="/login" replace />} />
 
             {/* Authentication */}
-            <Route path="/login" element={<h1>Login</h1>} />
+            <Route path="/login" element={<Logo size="large" />} />
             <Route path="/forgot-password" element={<h1>Forgot Password</h1>} />
             <Route path="/verify-code" element={<h1>Verify Code</h1>} />
             <Route path="/reset-password" element={<h1>Reset Password</h1>} />
