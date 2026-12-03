@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getDashboardPath } from '../../utils/auth';
@@ -12,11 +12,15 @@ import styles from './Login.module.css';
 
 function Login() {
     const { user, login } = useAuth();
+    const location = useLocation();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [successMessage, setSuccessMessage] = useState<string>(
+        location.state?.message ?? ''
+    );
 
     if (user) {
         return <Navigate to={getDashboardPath(user.role)} replace />;
@@ -24,7 +28,9 @@ function Login() {
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
         setError('');
+        setSuccessMessage('');
 
         const authenticatedUser = login(email, password);
 
@@ -38,7 +44,10 @@ function Login() {
             <header className={styles.header}>
                 <Logo size="large" />
 
-                <span className={styles.headerDivider} aria-hidden="true" />
+                <span
+                    className={styles.headerDivider}
+                    aria-hidden="true"
+                />
 
                 <span className={styles.platform}>
                     National Exam Assessment Platform
@@ -47,7 +56,10 @@ function Login() {
 
             <main className={styles.main}>
                 <section className={styles.introduction}>
-                    <span className={styles.accent} aria-hidden="true" />
+                    <span
+                        className={styles.accent}
+                        aria-hidden="true"
+                    />
 
                     <h1>
                         National exams.
@@ -81,9 +93,26 @@ function Login() {
                         </p>
                     </div>
 
-                    <form className={styles.form} onSubmit={handleSubmit}>
+                    <form
+                        className={styles.form}
+                        onSubmit={handleSubmit}
+                    >
+                        {successMessage && (
+                            <Alert
+                                variant="success"
+                                onClose={() => setSuccessMessage('')}
+                            >
+                                {successMessage}
+                            </Alert>
+                        )}
+
                         {error && (
-                            <Alert variant="error">{error}</Alert>
+                            <Alert
+                                variant="error"
+                                onClose={() => setError('')}
+                            >
+                                {error}
+                            </Alert>
                         )}
 
                         <Input
@@ -115,8 +144,14 @@ function Login() {
                                 <button
                                     type="button"
                                     className={styles.passwordToggle}
-                                    onClick={() => setShowPassword(previous => !previous)}
-                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                    onClick={() =>
+                                        setShowPassword(previous => !previous)
+                                    }
+                                    aria-label={
+                                        showPassword
+                                            ? 'Hide password'
+                                            : 'Show password'
+                                    }
                                 >
                                     {showPassword
                                         ? <EyeOff size={19} />

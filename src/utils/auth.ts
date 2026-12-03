@@ -1,5 +1,6 @@
 import { users } from '../data/users';
 import type { User, UserRole } from '../types/user';
+import { getAccountPassword } from './recovery';
 
 const SESSION_KEY = 'evalia-session';
 
@@ -7,7 +8,7 @@ export function authenticate(email: string, password: string): User | null {
     const account = users.find(
         user =>
             user.email.toLowerCase() === email.trim().toLowerCase() &&
-            user.password === password
+            getAccountPassword(user.id, user.password) === password
     );
 
     if (!account) {
