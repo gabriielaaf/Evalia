@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Send, CircleCheck } from 'lucide-react';
 import type { Exam } from '../../types/exam';
 import { useExams } from '../../hooks/useExams';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getPublicationBlockReason } from '../../utils/examPublication';
 import Button from '../../components/common/Button/Button';
 import Alert from '../../components/common/Alert/Alert';
@@ -14,11 +15,13 @@ interface ExamPublicationProps {
 
 function ExamPublication({ exam }: ExamPublicationProps) {
     const { publishResults } = useExams();
+    const { confirm } = useConfirm();
+
     const [error, setError] = useState('');
 
     const blockReason = getPublicationBlockReason(exam);
 
-    function handlePublish() {
+    async function handlePublish() {
         setError('');
 
         if (blockReason !== null) {
@@ -26,11 +29,15 @@ function ExamPublication({ exam }: ExamPublicationProps) {
             return;
         }
 
-        const confirmed = window.confirm(
-            `Publish the results for ${exam.subject} (${exam.year}, ${exam.phase})?\n\n` +
-            'Students will be able to access their grades and feedback.\n\n' +
-            'Corrections can no longer be modified outside the exam review process.'
-        );
+        const confirmed = await confirm({
+            title: 'Publish exam results?',
+            message:
+                `You are about to publish the results for ${exam.subject} (${exam.year}, ${exam.phase}).\n\n` +
+                'Students will be able to access their grades and feedback.\n\n' +
+                'After publication, corrections can only be modified through the exam review process.',
+            confirmLabel: 'Publish results',
+            cancelLabel: 'Cancel',
+        });
 
         if (!confirmed) return;
 
@@ -100,9 +107,7 @@ function ExamPublication({ exam }: ExamPublicationProps) {
             )}
 
             {error && (
-                <Alert variant="error">
-                    {error}
-                </Alert>
+                <Alert variant="error">{error}</Alert>
             )}
         </section>
     );

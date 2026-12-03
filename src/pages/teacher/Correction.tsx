@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { MouseEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Check, ArrowLeft, ChevronLeft, ChevronRight, Save, CircleCheck, CircleAlert } from 'lucide-react';
+import { useConfirm } from '../../hooks/useConfirm';
 import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
 import { loadCorrectionDraft, saveCorrectionDraft, clearCorrectionDraft } from '../../utils/correctionDrafts';
@@ -24,6 +25,9 @@ function CorrectionWorkspace({
     answer,
 }: CorrectionWorkspaceProps) {
     const { submitCorrection } = useExams();
+
+    const { confirm } = useConfirm();
+    const navigate = useNavigate();
 
     const readOnly = exam.resultsPublished;
 
@@ -153,26 +157,41 @@ function CorrectionWorkspace({
         persistDraft(selectedCriteria, deductions, value);
     }
 
-    function handleSubmit() {
+    async function handleSubmit() {
         setSuccess('');
         setError('');
 
         if (!validDeductions) {
-            setError(`Deductions must be between 0 and ${awardedPoints} points.`);
+            setError(
+                `Deductions must be between 0 and ${awardedPoints} points.`
+            );
+
             return;
         }
 
         if (deductionPoints > 0 && !feedback.trim()) {
-            setError('Please provide a justification for the deducted points.');
+            setError(
+                'Please provide a justification for the deducted points.'
+            );
+
             return;
         }
 
-        const confirmed = window.confirm(
-            `Submit the correction for candidate ${answer.candidateCode}?\n\n` +
-            `Points awarded: ${awardedPoints}\n` +
-            `Deductions: ${deductionPoints}\n` +
-            `Final score: ${totalScore} / ${question.maxScore} pts`
-        );
+        const confirmed = await confirm({
+            title: answer.correction
+                ? 'Update correction?'
+                : 'Submit correction?',
+            message:
+                `Candidate ${answer.candidateCode}\n\n` +
+                `Points awarded: ${awardedPoints} pts\n` +
+                `Deductions: ${deductionPoints} pts\n` +
+                `Final score: ${totalScore} / ${question.maxScore} pts\n\n` +
+                'Please verify the classification before confirming.',
+            confirmLabel: answer.correction
+                ? 'Update correction'
+                : 'Submit correction',
+            cancelLabel: 'Continue editing',
+        });
 
         if (!confirmed) return;
 
@@ -186,7 +205,10 @@ function CorrectionWorkspace({
         );
 
         if (!submitted) {
-            setError('Unable to submit the correction. Please try again.');
+            setError(
+                'Unable to submit the correction. Please try again.'
+            );
+
             return;
         }
 
@@ -197,7 +219,7 @@ function CorrectionWorkspace({
                 answer.studentId
             );
         } catch {
-            // An outdated draft will be ignored on the next visit.
+            // Outdated drafts are ignored.
         }
 
         setDraftSavedAt(null);
@@ -205,12 +227,40 @@ function CorrectionWorkspace({
         setSuccess('Correction successfully submitted.');
     }
 
-    function confirmNavigation(event: MouseEvent<HTMLAnchorElement>) {
+    async function confirmNavigation(
+        event: MouseEvent<HTMLAnchorElement>
+    ) {
         if (
-            draftError &&
-            !window.confirm('Your latest changes could not be saved. Leave this correction?')
+            !draftError ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
         ) {
-            event.preventDefault();
+            return;
+        }
+
+        event.preventDefault();
+
+        const destination =
+            event.currentTarget.pathname +
+            event.currentTarget.search +
+            event.currentTarget.hash;
+
+        const confirmed = await confirm({
+            title: 'Leave without saving?',
+            message:
+                'Your latest changes could not be saved.\n\n' +
+                'If you leave this page, those changes may be lost.',
+            confirmLabel: 'Leave page',
+            cancelLabel: 'Continue editing',
+            variant: 'danger',
+        });
+
+        if (confirmed) {
+            navigate(destination);
         }
     }
 

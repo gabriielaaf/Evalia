@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
 import { getTeacherReviewRequests, getReviewStatusLabel, startReview, resolveReview } from '../../utils/reviews';
 import type { ReviewRequest, ReviewDecisionInput } from '../../types/review';
+import { useConfirm } from '../../hooks/useConfirm';
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import Breadcrumbs from '../../layout/Breadcrumbs';
@@ -39,6 +40,8 @@ function ReviewWorkspace({
 }: ReviewWorkspaceProps) {
     const [error, setError] = useState('');
     const [response, setResponse] = useState('');
+
+    const { confirm } = useConfirm();
 
     const [forms, setForms] = useState<DecisionForm[]>(() =>
         review.questionIds.map(questionId => {
@@ -95,7 +98,9 @@ function ReviewWorkspace({
         }
     }
 
-    function handleResolve(event: FormEvent<HTMLFormElement>) {
+    async function handleResolve(
+        event: FormEvent<HTMLFormElement>
+    ) {
         event.preventDefault();
         setError('');
 
@@ -105,7 +110,10 @@ function ReviewWorkspace({
                 !form.justification.trim()
             )
         ) {
-            setError('Enter deductions and a justification for every question.');
+            setError(
+                'Enter deductions and a justification for every question.'
+            );
+
             return;
         }
 
@@ -114,10 +122,16 @@ function ReviewWorkspace({
             deductions: Number(form.deductions),
         }));
 
+        let totalChange = 0;
+
         for (const input of inputs) {
             const question = questions.find(
                 question => question.id === input.questionId
             );
+
+            const original = question?.answers.find(
+                answer => answer.studentId === review.studentId
+            )?.correction;
 
             const awarded = question?.criteria
                 .filter(criterion =>
@@ -127,19 +141,40 @@ function ReviewWorkspace({
 
             if (
                 !question ||
+                !original ||
                 !Number.isInteger(input.deductions) ||
                 input.deductions < 0 ||
                 input.deductions > awarded ||
                 awarded - input.deductions > question.maxScore
             ) {
-                setError('Check the deductions and final score for every question.');
+                setError(
+                    'Check the deductions and final score for every question.'
+                );
+
                 return;
             }
+
+            const revisedScore = awarded - input.deductions;
+
+            totalChange += revisedScore - original.score;
         }
 
-        const confirmed = window.confirm(
-            'Complete this review and publish the revised scores? This action cannot be undone.'
-        );
+        const changeDescription =
+            totalChange === 0
+                ? 'Overall score: unchanged'
+                : `Overall score change: ${totalChange > 0 ? '+' : '−'}${Math.abs(totalChange)} pts`;
+
+        const confirmed = await confirm({
+            title: 'Complete exam review?',
+            message:
+                `Candidate ${candidateCode}\n` +
+                `Questions reviewed: ${inputs.length}\n` +
+                `${changeDescription}\n\n` +
+                'The revised classifications and your justifications will become available to the student.\n\n' +
+                'This decision cannot be undone through the review interface.',
+            confirmLabel: 'Complete review',
+            cancelLabel: 'Continue editing',
+        });
 
         if (!confirmed) return;
 
