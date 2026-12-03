@@ -23,6 +23,9 @@ import StudentExams from './pages/student/Exams';
 import StudentExamDetails from './pages/student/ExamDetails';
 import StudentQuestionDetails from './pages/student/QuestionDetails';
 
+import NotFound from './pages/errors/NotFound';
+import RouteError from './pages/errors/RouteError';
+
 function AppProviders() {
     return (
         <AuthProvider>
@@ -37,8 +40,10 @@ function AppProviders() {
 
 const router = createBrowserRouter(
     createRoutesFromElements(
-        <Route element={<AppProviders />}>
-
+        <Route
+            element={<AppProviders />}
+            errorElement={<RouteError />}
+        >
             {/* Default route */}
 
             <Route
@@ -115,7 +120,7 @@ const router = createBrowserRouter(
 
             <Route
                 path="*"
-                element={<h1>404 — Page Not Found</h1>}
+                element={<NotFound />}
             />
         </Route>
     )

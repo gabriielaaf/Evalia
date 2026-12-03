@@ -1,0 +1,120 @@
+.page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background-color: var(--color-background);
+}
+
+.page:focus {
+    outline: none;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    min-height: var(--header-height);
+    padding: 20px 48px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.container {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 24px;
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 64px 32px;
+}
+
+.code {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.container h1 {
+    color: var(--color-brand);
+    font-family: var(--font-family-heading);
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-tight);
+    letter-spacing: -0.045em;
+}
+
+.description {
+    max-width: 520px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-relaxed);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.primaryAction,
+.secondaryAction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 14px 24px;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    transition: background-color var(--transition-fast);
+}
+
+.primaryAction {
+    background-color: var(--color-primary);
+    color: var(--color-text-inverse);
+}
+
+.primaryAction:hover {
+    background-color: var(--color-primary-hover);
+}
+
+.secondaryAction {
+    background-color: transparent;
+    color: var(--color-brand);
+}
+
+.secondaryAction:hover {
+    background-color: var(--color-primary-light);
+}
+
+.footer {
+    padding: 24px 48px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+}
+
+@media (max-width: 600px) {
+    .header,
+    .footer {
+        padding: 20px 24px;
+    }
+
+    .container {
+        padding: 48px 24px;
+    }
+
+    .actions {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+}
