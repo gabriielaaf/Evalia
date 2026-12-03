@@ -1,0 +1,218 @@
+.page {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+}
+
+/* Presentation */
+
+.presentation {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    padding: 64px;
+    background:
+        radial-gradient(
+            ellipse at bottom right,
+            rgb(37 99 235 / 35%),
+            transparent 65%
+        ),
+        linear-gradient(145deg, #0f172a, #1e3a5f);
+    color: white;
+}
+
+.eyebrow {
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.18em;
+    color: #bfdbfe;
+}
+
+.presentationContent {
+    max-width: 580px;
+    margin: 64px 0;
+}
+
+.presentationContent h1 {
+    font-size: clamp(2.5rem, 3.5vw, 4rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.15;
+    letter-spacing: -0.045em;
+}
+
+.description {
+    margin-top: 24px;
+    max-width: 480px;
+    color: #cbd5e1;
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-relaxed);
+}
+
+.features {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    margin-top: 56px;
+}
+
+.feature {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+}
+
+.feature > svg {
+    box-sizing: content-box;
+    flex-shrink: 0;
+    padding: 12px;
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: var(--radius-lg);
+    background-color: rgb(255 255 255 / 8%);
+    color: #bfdbfe;
+}
+
+.feature h3 {
+    margin-bottom: 5px;
+    font-size: var(--font-size-base);
+}
+
+.feature p {
+    color: #cbd5e1;
+    font-size: var(--font-size-sm);
+}
+
+.presentationFooter {
+    color: #cbd5e1;
+    font-size: var(--font-size-sm);
+}
+
+/* Authentication */
+
+.authentication {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 64px 48px 100px;
+    background-color: var(--color-surface);
+}
+
+.formContainer {
+    width: 100%;
+    max-width: var(--auth-form-width);
+}
+
+.heading {
+    margin: 48px 0 32px;
+}
+
+.heading h1 {
+    font-size: var(--font-size-4xl);
+    letter-spacing: -0.04em;
+}
+
+.heading p {
+    margin-top: 12px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.passwordToggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+}
+
+.passwordToggle:hover {
+    background-color: var(--color-neutral-light);
+    color: var(--color-text-primary);
+}
+
+.formOptions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -8px;
+}
+
+.forgotPassword {
+    color: var(--color-primary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.forgotPassword:hover {
+    text-decoration: underline;
+}
+
+.help {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    text-align: center;
+}
+
+.footer {
+    position: absolute;
+    bottom: 32px;
+    left: 48px;
+    right: 48px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+}
+
+/* Responsive */
+
+@media (min-width: 1600px) {
+    .presentation {
+        padding: 96px;
+    }
+}
+
+@media (max-width: 1100px) {
+    .presentation {
+        padding: 40px;
+    }
+
+    .authentication {
+        padding-inline: 32px;
+    }
+}
+
+@media (max-width: 850px) {
+    .page {
+        grid-template-columns: 1fr;
+    }
+
+    .presentation {
+        display: none;
+    }
+
+    .authentication {
+        padding: 48px 24px 96px;
+    }
+
+    .footer {
+        left: 24px;
+        right: 24px;
+    }
+}
