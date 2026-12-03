@@ -103,8 +103,8 @@ src/
 
 - [x] M01 — Project Setup
 - [x] M02 — Design System
-- [ ] M03 — Authentication
-- [ ] M04 — Teacher Portal
+- [x] M03 — Authentication
+- [x] M04 — Teacher Portal
 - [ ] M05 — Exam Correction
 - [ ] M06 — Student Portal
 - [ ] M07 — Usability Improvements
