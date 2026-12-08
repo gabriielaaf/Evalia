@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getDashboardPath } from '../../utils/auth';
-import Logo from '../../components/common/Logo/Logo';
 import Input from '../../components/common/Input/Input';
 import Button from '../../components/common/Button/Button';
 import Alert from '../../components/common/Alert/Alert';
+import AuthLayout from './AuthLayout';
 import styles from './Login.module.css';
 
 function Login() {
@@ -18,6 +18,7 @@ function Login() {
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+
     const [successMessage, setSuccessMessage] = useState<string>(
         location.state?.message ?? ''
     );
@@ -40,159 +41,104 @@ function Login() {
     }
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <Logo size="large" />
+        <AuthLayout
+            title="Sign in to Evalia"
+            description="Use your institutional account to access the platform."
+        >
+            <form
+                className={styles.form}
+                onSubmit={handleSubmit}
+            >
+                {successMessage && (
+                    <Alert
+                        variant="success"
+                        onClose={() => setSuccessMessage('')}
+                    >
+                        {successMessage}
+                    </Alert>
+                )}
 
-                <span
-                    className={styles.headerDivider}
-                    aria-hidden="true"
+                {error && (
+                    <Alert
+                        variant="error"
+                        onClose={() => setError('')}
+                    >
+                        {error}
+                    </Alert>
+                )}
+
+                <Input
+                    label="Institutional email"
+                    type="email"
+                    name="email"
+                    placeholder="name@school.pt"
+                    autoComplete="username"
+                    value={email}
+                    onChange={event => {
+                        setEmail(event.target.value);
+                        setError('');
+                    }}
+                    required
                 />
 
-                <span className={styles.platform}>
-                    National Exam Assessment Platform
-                </span>
-            </header>
-
-            <main className={styles.main}>
-                <section className={styles.introduction}>
-                    <span
-                        className={styles.accent}
-                        aria-hidden="true"
-                    />
-
-                    <h1>
-                        National exams.
-                        <br />
-                        An efficient and
-                        <br />
-                        fair assessment.
-                    </h1>
-
-                    <p>
-                        Access, assess and consult national exam
-                        results in a single platform.
-                    </p>
-                </section>
-
-                <section
-                    className={styles.card}
-                    aria-labelledby="login-title"
-                >
-                    <div className={styles.heading}>
-                        <span className={styles.eyebrow}>
-                            Exam services
-                        </span>
-
-                        <h2 id="login-title">
-                            Sign in to Evalia
-                        </h2>
-
-                        <p>
-                            Use your institutional account to continue.
-                        </p>
-                    </div>
-
-                    <form
-                        className={styles.form}
-                        onSubmit={handleSubmit}
-                    >
-                        {successMessage && (
-                            <Alert
-                                variant="success"
-                                onClose={() => setSuccessMessage('')}
-                            >
-                                {successMessage}
-                            </Alert>
-                        )}
-
-                        {error && (
-                            <Alert
-                                variant="error"
-                                onClose={() => setError('')}
-                            >
-                                {error}
-                            </Alert>
-                        )}
-
-                        <Input
-                            label="Institutional email"
-                            type="email"
-                            name="email"
-                            placeholder="name@school.pt"
-                            autoComplete="username"
-                            value={email}
-                            onChange={event => {
-                                setEmail(event.target.value);
-                                setError('');
-                            }}
-                            required
-                        />
-
-                        <Input
-                            label="Password"
-                            type={showPassword ? 'text' : 'password'}
-                            name="password"
-                            placeholder="Enter your password"
-                            autoComplete="current-password"
-                            value={password}
-                            onChange={event => {
-                                setPassword(event.target.value);
-                                setError('');
-                            }}
-                            trailingElement={
-                                <button
-                                    type="button"
-                                    className={styles.passwordToggle}
-                                    onClick={() =>
-                                        setShowPassword(previous => !previous)
-                                    }
-                                    aria-label={
-                                        showPassword
-                                            ? 'Hide password'
-                                            : 'Show password'
-                                    }
-                                >
-                                    {showPassword
-                                        ? <EyeOff size={19} />
-                                        : <Eye size={19} />
-                                    }
-                                </button>
+                <Input
+                    label="Password"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={event => {
+                        setPassword(event.target.value);
+                        setError('');
+                    }}
+                    trailingElement={
+                        <button
+                            type="button"
+                            className={styles.passwordToggle}
+                            onClick={() =>
+                                setShowPassword(previous => !previous)
                             }
-                            required
-                        />
-
-                        <Link
-                            to="/forgot-password"
-                            className={styles.forgotPassword}
+                            aria-label={
+                                showPassword
+                                    ? 'Hide password'
+                                    : 'Show password'
+                            }
                         >
-                            Forgot your password?
-                        </Link>
+                            {showPassword
+                                ? <EyeOff size={19} aria-hidden="true" />
+                                : <Eye size={19} aria-hidden="true" />}
+                        </button>
+                    }
+                    required
+                />
 
-                        <Button
-                            type="submit"
-                            size="large"
-                            fullWidth
-                            className={styles.submitButton}
-                        >
-                            Sign in
-                        </Button>
-                    </form>
+                <Link
+                    to="/forgot-password"
+                    className={styles.forgotPassword}
+                >
+                    Forgot your password?
+                </Link>
 
-                    <div className={styles.support}>
-                        <h3>Need help accessing your account?</h3>
+                <Button
+                    type="submit"
+                    size="large"
+                    fullWidth
+                    className={styles.submitButton}
+                >
+                    Sign in
+                    <ArrowRight size={20} aria-hidden="true" />
+                </Button>
+            </form>
 
-                        <p>
-                            Please contact your educational institution.
-                        </p>
-                    </div>
-                </section>
-            </main>
+            <div className={styles.support}>
+                <h2>Need help accessing your account?</h2>
 
-            <footer className={styles.footer}>
-                <span>© {new Date().getFullYear()} Evalia</span>
-            </footer>
-        </div>
+                <p>
+                    Please contact your educational institution.
+                </p>
+            </div>
+        </AuthLayout>
     );
 }
 
