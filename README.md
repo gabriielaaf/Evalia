@@ -52,21 +52,30 @@ The platform brings teachers and students into a shared environment, reducing un
 ## Assessment workflow
 
 ```mermaid
-flowchart TD
-    A[Teacher marks candidate answers] --> B[Submit corrections]
-    B --> C[Publish exam results]
-    C --> D[Student consults grades and feedback]
-    D --> E[Student submits review request]
-    E --> F[Pending]
-    F -->|Edit| F
-    F -->|Cancel| D
-    F -->|Teacher starts review| G[In review]
-    G --> H[Teacher completes reassessment]
-    H --> I[Resolved]
-    I --> J[Student consults revised results]
+graph TD
+    A["Teacher marks answers"] --> B["Submit corrections"]
+    B --> C["Publish results"]
+    C --> D["Student consults results"]
+    D --> E["Request review"]
+    E --> F["Pending"]
+    F -->|Edit request| F
+    F -->|Cancel request| D
+    F -->|Start review| G["In review"]
+    G --> H["Teacher completes review"]
+    H --> I["Resolved"]
+    I --> J["Student consults revised results"]
+
+    classDef teacher fill:#0b3152,color:#ffffff,stroke:#0b3152
+    classDef student fill:#edf3f8,color:#0b3152,stroke:#0b3152
+    classDef status fill:#fff4d6,color:#704d00,stroke:#e5ae16
+
+    class A,B,C,H teacher
+    class D,E,J student
+    class F,G,I status
 ```
 
-A pending request can be modified or cancelled by its student. Once reassessment starts, the request becomes read-only for the student.
+A pending review request can be edited or cancelled by the student.
+Once the teacher starts the reassessment, the request becomes read-only.
 
 ## Getting started
 
@@ -191,17 +200,6 @@ Evalia is a frontend academic prototype, not an official national examination se
 - Demo credentials and client-side role checks do not provide production-grade security.
 - Clearing site data removes locally saved progress. Use a separate browser profile for a fresh demonstration if you want to preserve existing work.
 - A production system would require a secure backend, institutional authentication, server-side authorisation, audit logging and persistent storage.
-
-## Academic context
-
-| | |
-| --- | --- |
-| Institution | Faculdade de Engenharia da Universidade do Porto (FEUP) |
-| Programme | Informatics and Computing Engineering (L.EIC) |
-| Course | Human-Computer Interaction (IPC / HCI) |
-| Academic year | 2026/2027 |
-| Group | 4 |
-| Theme | Public Services |
 
 ---
 
