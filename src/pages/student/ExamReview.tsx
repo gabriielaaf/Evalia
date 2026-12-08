@@ -1,16 +1,27 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
-import { FilePenLine, Check, Clock } from 'lucide-react';
+import { ArrowRight, Check, Clock } from 'lucide-react';
+
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import type { ReviewRequest } from '../../types/review';
+
 import { useConfirm } from '../../hooks/useConfirm';
-import { createReviewRequest, getStudentReview, getReviewStatusLabel, getReviewSnapshot, subscribeToReviews } from '../../utils/reviews';
+
+import {
+    createReviewRequest,
+    getStudentReview,
+    getReviewStatusLabel,
+    getReviewSnapshot,
+    subscribeToReviews,
+} from '../../utils/reviews';
+
 import Button from '../../components/common/Button/Button';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
 import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
 import ReviewComparison from '../../components/common/ReviewComparison/ReviewComparison';
+
 import styles from './ExamReview.module.css';
 
 interface ExamReviewProps {
@@ -24,6 +35,307 @@ const statusVariants = {
     resolved: 'success',
 } as const;
 
+const statusMessages = {
+    pending: 'Your request has been submitted and is awaiting review.',
+    'in-review': 'Your request is currently being reviewed.',
+    resolved: 'Your exam review has been completed.',
+};
+
+function formatDate(date: string): string {
+    return new Date(date).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+}
+
+function formatChange(value: number): string {
+    if (value === 0) return '0 pts';
+
+    return `${value > 0 ? '+' : '−'}${Math.abs(value)} pts`;
+}
+
+function ReviewProgress({
+    status,
+}: {
+    status: ReviewRequest['status'];
+}) {
+    const currentStep =
+        status === 'pending'
+            ? 0
+            : status === 'in-review'
+                ? 1
+                : 2;
+
+    const steps = [
+        'Submitted',
+        'In review',
+        'Completed',
+    ];
+
+    return (
+        <ol
+            className={styles.timeline}
+            aria-label="Review request progress"
+        >
+            {steps.map((step, index) => {
+                const complete =
+                    index < currentStep ||
+                    status === 'resolved';
+
+                const current = index === currentStep;
+
+                return (
+                    <li
+                        key={step}
+                        className={[
+                            styles.step,
+                            complete ? styles.completed : '',
+                            current ? styles.current : '',
+                        ].join(' ')}
+                        aria-current={current ? 'step' : undefined}
+                    >
+                        <span
+                            className={styles.stepMarker}
+                            aria-hidden="true"
+                        >
+                            {complete
+                                ? <Check size={17} />
+                                : index + 1}
+                        </span>
+
+                        <span className={styles.stepLabel}>
+                            {step}
+                        </span>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
+interface ReviewOutcomeProps {
+    exam: Exam;
+    user: User;
+    review: ReviewRequest;
+}
+
+function ReviewOutcome({
+    exam,
+    user,
+    review,
+}: ReviewOutcomeProps) {
+    const decisions = review.decisions ?? [];
+
+    const [selectedQuestion, setSelectedQuestion] = useState(
+        decisions[0]?.questionId
+    );
+
+    const totalChange = decisions.reduce(
+        (total, decision) =>
+            total +
+            decision.revised.score -
+            decision.original.score,
+        0
+    );
+
+    const studentQuestions = exam.questions.flatMap(question => {
+        const answer = question.answers.find(
+            item => item.studentId === user.id
+        );
+
+        return answer ? [{ question, answer }] : [];
+    });
+
+    const maxScore = studentQuestions.reduce(
+        (total, { question }) =>
+            total + question.maxScore,
+        0
+    );
+
+    const scoresAvailable =
+        studentQuestions.length > 0 &&
+        studentQuestions.every(
+            ({ answer }) => answer.correction !== null
+        );
+
+    const revisedScore = studentQuestions.reduce(
+        (total, { question, answer }) => {
+            const decision = decisions.find(
+                item => item.questionId === question.id
+            );
+
+            return total + (
+                decision?.revised.score ??
+                answer.correction?.score ??
+                0
+            );
+        },
+        0
+    );
+
+    const originalScore = revisedScore - totalChange;
+
+    const activeDecision =
+        decisions.find(
+            item => item.questionId === selectedQuestion
+        ) ?? decisions[0];
+
+    const activeQuestion = exam.questions.find(
+        item => item.id === activeDecision?.questionId
+    );
+
+    const changeClass =
+        totalChange > 0
+            ? styles.positive
+            : totalChange < 0
+                ? styles.negative
+                : styles.neutral;
+
+    return (
+        <section
+            className={styles.outcome}
+            aria-labelledby="outcome-title"
+        >
+            <header className={styles.panelHeading}>
+                <div>
+                    <h2 id="outcome-title">Review outcome</h2>
+
+                    <p>
+                        {totalChange === 0
+                            ? 'Your overall score remains unchanged.'
+                            : 'Your exam classification has been updated.'}
+                    </p>
+                </div>
+
+                {review.resolvedAt && (
+                    <span className={styles.date}>
+                        Completed on {formatDate(review.resolvedAt)}
+                    </span>
+                )}
+            </header>
+
+            <div className={styles.scores}>
+                <div className={styles.scoreItem}>
+                    <span>Original score</span>
+
+                    <div className={styles.scoreValue}>
+                        <strong>
+                            {scoresAvailable ? originalScore : '—'}
+                        </strong>
+
+                        <small>/ {maxScore} pts</small>
+                    </div>
+                </div>
+
+                <div className={styles.scoreItem}>
+                    <span>Revised score</span>
+
+                    <div className={styles.scoreValue}>
+                        <strong>
+                            {scoresAvailable ? revisedScore : '—'}
+                        </strong>
+
+                        <small>/ {maxScore} pts</small>
+                    </div>
+                </div>
+
+                <div className={`${styles.scoreItem} ${styles.changeItem}`}>
+                    <span>Total score change</span>
+
+                    <strong className={changeClass}>
+                        {formatChange(totalChange)}
+                    </strong>
+                </div>
+            </div>
+
+            <div className={styles.comparisonWorkspace}>
+                <aside className={styles.questionNavigation}>
+                    <h3>Reviewed questions</h3>
+
+                    <nav aria-label="Reviewed questions">
+                        {decisions.map(decision => {
+                            const question = exam.questions.find(
+                                item => item.id === decision.questionId
+                            );
+
+                            if (!question) return null;
+
+                            const number =
+                                exam.questions.indexOf(question) + 1;
+
+                            const active =
+                                activeDecision?.questionId === question.id;
+
+                            const difference =
+                                decision.revised.score -
+                                decision.original.score;
+
+                            return (
+                                <button
+                                    key={question.id}
+                                    type="button"
+                                    className={
+                                        `${styles.questionLink} ` +
+                                        `${active ? styles.activeQuestion : ''}`
+                                    }
+                                    aria-current={
+                                        active ? 'true' : undefined
+                                    }
+                                    onClick={() =>
+                                        setSelectedQuestion(question.id)
+                                    }
+                                >
+                                    <span className={styles.questionIdentity}>
+                                        <strong>Question {number}</strong>
+
+                                        <small>{question.title}</small>
+                                    </span>
+
+                                    <span
+                                        className={
+                                            difference > 0
+                                                ? styles.positive
+                                                : difference < 0
+                                                    ? styles.negative
+                                                    : styles.neutral
+                                        }
+                                    >
+                                        {formatChange(difference)}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+                </aside>
+
+                <div className={styles.comparison}>
+                    {activeQuestion && activeDecision ? (
+                        <ReviewComparison
+                            question={activeQuestion}
+                            decision={activeDecision}
+                            questionNumber={
+                                exam.questions.indexOf(activeQuestion) + 1
+                            }
+                        />
+                    ) : (
+                        <Alert variant="info">
+                            No detailed comparison is available.
+                        </Alert>
+                    )}
+                </div>
+            </div>
+
+            {review.response && (
+                <div className={styles.response}>
+                    <h3>Additional comments from the teacher</h3>
+                    <p>{review.response}</p>
+                </div>
+            )}
+        </section>
+    );
+}
+
 function ExamReview({ exam, user }: ExamReviewProps) {
     const { confirm } = useConfirm();
 
@@ -33,14 +345,11 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         () => null
     );
 
-    const [isOpen, setIsOpen] = useState(false);
-    const [selectedQuestions, setSelectedQuestions] = useState<number[]>([]);
+    const [selectedQuestions, setSelectedQuestions] =
+        useState<number[]>([]);
+
     const [justification, setJustification] = useState('');
     const [error, setError] = useState('');
-
-    const hasUnsavedChanges =
-        selectedQuestions.length > 0 ||
-        justification.length > 0;
 
     if (!exam.resultsPublished || user.role !== 'student') {
         return null;
@@ -66,7 +375,14 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         )
     );
 
-    if (!availableQuestions.length && !review) return null;
+    const hasUnsavedChanges =
+        selectedQuestions.length > 0 ||
+        justification.length > 0;
+
+    const canSubmit =
+        selectedQuestions.length > 0 &&
+        justification.trim().length > 0 &&
+        justification.length <= 2000;
 
     function toggleQuestion(questionId: number) {
         setSelectedQuestions(previous =>
@@ -78,39 +394,31 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         setError('');
     }
 
-    async function handleCancel() {
-        if (hasUnsavedChanges) {
-            const confirmed = await confirm({
-                title: 'Discard review request?',
-                message:
-                    'Your review request has not been submitted.\n\n' +
-                    'If you cancel, your selected questions and justification will be lost.',
-                confirmLabel: 'Discard request',
-                cancelLabel: 'Continue editing',
-                variant: 'danger',
-            });
-
-            if (!confirmed) return;
-        }
-
-        setSelectedQuestions([]);
-        setJustification('');
-        setError('');
-        setIsOpen(false);
-    }
-
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if (!selectedQuestions.length) {
-            setError('Select at least one question to review.');
+        setError('');
+
+        if (!canSubmit) {
+            setError(
+                'Select at least one question and provide a justification.'
+            );
+
             return;
         }
 
-        if (!justification.trim()) {
-            setError('Please explain why you are requesting a review.');
-            return;
-        }
+        const confirmed = await confirm({
+            title: 'Submit review request?',
+            message:
+                `You are requesting a review of ${selectedQuestions.length} ` +
+                `${selectedQuestions.length === 1 ? 'question' : 'questions'}.\n\n` +
+                'Only one review request can be submitted for this exam. ' +
+                'Make sure your selection and justification are correct.',
+            confirmLabel: 'Submit request',
+            cancelLabel: 'Continue editing',
+        });
+
+        if (!confirmed) return;
 
         try {
             createReviewRequest(
@@ -122,7 +430,6 @@ function ExamReview({ exam, user }: ExamReviewProps) {
 
             setSelectedQuestions([]);
             setJustification('');
-            setIsOpen(false);
             setError('');
         } catch (error) {
             setError(
@@ -133,11 +440,105 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         }
     }
 
-    const totalChange = review?.decisions?.reduce(
-        (sum, decision) =>
-            sum + decision.revised.score - decision.original.score,
-        0
-    ) ?? 0;
+    if (review) {
+        return (
+            <section
+                className={styles.section}
+                aria-labelledby="review-title"
+            >
+                <header className={styles.heading}>
+                    <div>
+                        <h2 id="review-title">Your review request</h2>
+
+                        <p>
+                            Track the progress of your exam reassessment.
+                        </p>
+                    </div>
+
+                    <Badge variant={statusVariants[review.status]}>
+                        {getReviewStatusLabel(review.status)}
+                    </Badge>
+                </header>
+
+                <section className={styles.statusPanel}>
+                    <ReviewProgress status={review.status} />
+
+                    <div className={styles.statusMessage}>
+                        <p>{statusMessages[review.status]}</p>
+
+                        <span className={styles.date}>
+                            <Clock size={15} aria-hidden="true" />
+
+                            Submitted on {formatDate(review.submittedAt)}
+                        </span>
+                    </div>
+                </section>
+
+                {review.status === 'resolved' && (
+                    <ReviewOutcome
+                        key={review.id}
+                        exam={exam}
+                        user={user}
+                        review={review}
+                    />
+                )}
+
+                <section className={styles.requestDetails}>
+                    <h2>Request details</h2>
+
+                    <div className={styles.requestContent}>
+                        <div>
+                            <h3>Requested questions</h3>
+
+                            <div className={styles.requestedQuestions}>
+                                {review.questionIds.map(id => {
+                                    const question = exam.questions.find(
+                                        item => item.id === id
+                                    );
+
+                                    if (!question) return null;
+
+                                    return (
+                                        <div
+                                            key={id}
+                                            className={styles.requestedQuestion}
+                                        >
+                                            <Check
+                                                size={17}
+                                                aria-hidden="true"
+                                            />
+
+                                            <span>
+                                                Question {
+                                                    exam.questions.indexOf(question) + 1
+                                                } — {question.title}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3>Your justification</h3>
+
+                            <p className={styles.justification}>
+                                {review.justification}
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            </section>
+        );
+    }
+
+    if (availableQuestions.length === 0) {
+        return (
+            <Alert variant="info">
+                There are no corrected answers available for review.
+            </Alert>
+        );
+    }
 
     return (
         <section
@@ -145,156 +546,63 @@ function ExamReview({ exam, user }: ExamReviewProps) {
             aria-labelledby="review-title"
         >
             <UnsavedChangesGuard
-                when={!review && isOpen && hasUnsavedChanges}
-                message="Your exam review request has not been submitted. If you leave this page, your selected questions and justification will be lost."
+                when={hasUnsavedChanges}
+                message="Your review request has not been submitted. If you leave this page, your selected questions and justification will be lost."
             />
 
-            <div className={styles.heading}>
+            <header className={styles.heading}>
                 <div>
-                    <h2 id="review-title">Exam review</h2>
+                    <h2 id="review-title">Request an exam review</h2>
 
                     <p>
-                        Request a reassessment if you believe your
-                        classification should be reviewed.
+                        Select the questions you would like to have
+                        reassessed and explain your request.
                     </p>
                 </div>
+            </header>
 
-                {review && (
-                    <Badge variant={statusVariants[review.status]}>
-                        {getReviewStatusLabel(review.status)}
-                    </Badge>
-                )}
+            <form
+                className={styles.form}
+                onSubmit={handleSubmit}
+            >
+                <div className={styles.formGrid}>
+                    <fieldset className={styles.panel}>
+                        <legend className={styles.srOnly}>
+                            Select questions
+                        </legend>
 
-                {!review && !isOpen && (
-                    <Button onClick={() => setIsOpen(true)}>
-                        <FilePenLine size={18} aria-hidden="true" />
-                        Request review
-                    </Button>
-                )}
-            </div>
+                        <div className={styles.stepHeading}>
+                            <span
+                                className={styles.stepNumber}
+                                aria-hidden="true"
+                            >
+                                01
+                            </span>
 
-            {review ? (
-                <div className={styles.request}>
-                    <div className={styles.requestHeader}>
-                        <span className={styles.requestTitle}>
-                            Review request submitted
-                        </span>
-
-                        <span className={styles.date}>
-                            <Clock size={15} aria-hidden="true" />
-
-                            {new Date(review.submittedAt).toLocaleDateString('en-GB', {
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric',
-                            })}
-                        </span>
-                    </div>
-
-                    <div className={styles.requestDetails}>
-                        <h3>Questions requested for review</h3>
-
-                        <div className={styles.questionTags}>
-                            {review.questionIds.map(id => (
-                                <span key={id} className={styles.tag}>
-                                    Question {exam.questions.findIndex(
-                                        question => question.id === id
-                                    ) + 1}
-                                </span>
-                            ))}
+                            <h3>Select questions</h3>
                         </div>
-
-                        <h3>Your justification</h3>
-
-                        <p className={styles.justification}>
-                            {review.justification}
-                        </p>
-
-                        {review.response && (
-                            <>
-                                <h3>Review response</h3>
-
-                                <p className={styles.justification}>
-                                    {review.response}
-                                </p>
-                            </>
-                        )}
-                    </div>
-
-                    <Alert
-                        variant={
-                            review.status === 'resolved'
-                                ? 'success'
-                                : 'info'
-                        }
-                    >
-                        {review.status === 'pending'
-                            ? 'Your request has been submitted and is awaiting review.'
-                            : review.status === 'in-review'
-                                ? 'Your request is currently being reviewed.'
-                                : 'The review of your exam has been completed.'}
-                    </Alert>
-
-                    {review.status === 'resolved' && review.decisions?.length ? (
-                        <div className={styles.requestDetails}>
-                            <h3>Review outcome</h3>
-
-                            <p>
-                                {totalChange === 0
-                                    ? 'Your overall score is unchanged.'
-                                    : `Overall score change: ${totalChange > 0 ? '+' : '−'}${Math.abs(totalChange)} pts.`}
-                            </p>
-
-                            {review.resolvedAt && (
-                                <p className={styles.date}>
-                                    Completed on {new Date(review.resolvedAt).toLocaleDateString('en-GB')}
-                                </p>
-                            )}
-
-                            {review.decisions.map(decision => {
-                                const question = exam.questions.find(
-                                    item => item.id === decision.questionId
-                                );
-
-                                return question ? (
-                                    <ReviewComparison
-                                        key={decision.questionId}
-                                        question={question}
-                                        decision={decision}
-                                        questionNumber={exam.questions.indexOf(question) + 1}
-                                    />
-                                ) : null;
-                            })}
-                        </div>
-                    ) : null}
-                </div>
-            ) : isOpen ? (
-                <form
-                    className={styles.form}
-                    onSubmit={handleSubmit}
-                >
-                    <fieldset className={styles.fieldset}>
-                        <legend>Select questions to review</legend>
 
                         <p className={styles.description}>
-                            Select the questions whose classification
-                            you would like to contest.
+                            Choose the classifications you would
+                            like to contest.
                         </p>
 
                         <div className={styles.questions}>
                             {availableQuestions.map(question => {
-                                const selected = selectedQuestions.includes(
-                                    question.id
-                                );
+                                const selected =
+                                    selectedQuestions.includes(question.id);
 
                                 const answer = question.answers.find(
-                                    answer => answer.studentId === user.id
+                                    item => item.studentId === user.id
                                 );
 
                                 return (
                                     <label
                                         key={question.id}
-                                        className={`${styles.question} ${selected ? styles.selected : ''}`}
+                                        className={
+                                            `${styles.question} ` +
+                                            `${selected ? styles.selected : ''}`
+                                        }
                                     >
                                         <input
                                             type="checkbox"
@@ -306,16 +614,18 @@ function ExamReview({ exam, user }: ExamReviewProps) {
 
                                         <span className={styles.questionIdentity}>
                                             <strong>
-                                                Question {exam.questions.indexOf(question) + 1}
+                                                Question {
+                                                    exam.questions.indexOf(question) + 1
+                                                }
                                             </strong>
 
-                                            <span>
-                                                {question.title}
-                                            </span>
+                                            <small>{question.title}</small>
                                         </span>
 
                                         <strong className={styles.score}>
-                                            {answer?.correction?.score ?? '—'} / {question.maxScore} pts
+                                            {answer?.correction?.score ?? '—'}
+                                            {' / '}
+                                            {question.maxScore}
                                         </strong>
                                     </label>
                                 );
@@ -323,64 +633,94 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                         </div>
                     </fieldset>
 
-                    <div className={styles.feedback}>
-                        <label htmlFor="review-justification">
-                            Reason for requesting a review
-
-                            <span className={styles.required}> *</span>
-                        </label>
-
-                        <textarea
-                            id="review-justification"
-                            rows={6}
-                            value={justification}
-                            placeholder="Explain why you believe the classification should be reconsidered..."
-                            onChange={event => {
-                                setJustification(event.target.value);
-                                setError('');
-                            }}
-                            aria-describedby="review-hint"
-                            maxLength={2000}
-                            required
-                        />
-
-                        <div className={styles.feedbackFooter}>
-                            <span id="review-hint">
-                                Refer to specific answers, marking
-                                criteria or point deductions.
+                    <div className={styles.panel}>
+                        <div className={styles.stepHeading}>
+                            <span
+                                className={styles.stepNumber}
+                                aria-hidden="true"
+                            >
+                                02
                             </span>
 
-                            <span>
-                                {justification.length}/2000
-                            </span>
+                            <h3>Explain your request</h3>
+                        </div>
+
+                        <p className={styles.description}>
+                            Refer to specific answers, marking criteria
+                            or point deductions.
+                        </p>
+
+                        <div className={styles.feedback}>
+                            <label htmlFor="review-justification">
+                                Reason for requesting a review
+
+                                <span className={styles.required}>
+                                    {' '}*
+                                </span>
+                            </label>
+
+                            <textarea
+                                id="review-justification"
+                                rows={8}
+                                maxLength={2000}
+                                required
+                                value={justification}
+                                placeholder="Explain why you believe your classification should be reconsidered..."
+                                aria-describedby="review-hint"
+                                onChange={event => {
+                                    setJustification(event.target.value);
+                                    setError('');
+                                }}
+                            />
+
+                            <div className={styles.feedbackFooter}>
+                                <span id="review-hint">
+                                    Provide a clear and specific justification.
+                                </span>
+
+                                <span>
+                                    {justification.length}/2000
+                                </span>
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <Alert variant="info">
-                        Submitting a review request does not automatically
-                        change your classification.
-                    </Alert>
+                <Alert variant="info">
+                    Submitting a review request does not automatically
+                    change your classification. Only one request can
+                    be submitted per exam.
+                </Alert>
 
-                    {error && (
-                        <Alert variant="error">{error}</Alert>
-                    )}
+                {error && (
+                    <Alert variant="error">{error}</Alert>
+                )}
 
-                    <div className={styles.actions}>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleCancel}
-                        >
-                            Cancel
-                        </Button>
+                <div className={styles.actions}>
+                    <span
+                        className={styles.selectionCount}
+                        aria-live="polite"
+                    >
+                        <strong>{selectedQuestions.length}</strong>
+                        {' '}
+                        {selectedQuestions.length === 1
+                            ? 'question selected'
+                            : 'questions selected'}
+                    </span>
 
-                        <Button type="submit">
-                            <Check size={18} aria-hidden="true" />
-                            Submit review request
-                        </Button>
-                    </div>
-                </form>
-            ) : null}
+                    <Button
+                        type="submit"
+                        disabled={!canSubmit}
+                    >
+                        Submit review request
+
+                        <ArrowRight
+                            size={18}
+                            aria-hidden="true"
+                        />
+                    </Button>
+                </div>
+            </form>
         </section>
     );
 }
