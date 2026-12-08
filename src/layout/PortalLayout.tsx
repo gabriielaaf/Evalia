@@ -34,57 +34,28 @@ function PortalLayout() {
                         className={styles.brand}
                         aria-label="Evalia — My exams"
                     >
-                        <Logo size="medium" />
+                        <Logo size="large" />
+
+                        <span
+                            className={styles.divider}
+                            aria-hidden="true"
+                        />
+
+                        <span className={styles.platform}>
+                            National Exam
+                            <br />
+                            Assessment Platform
+                        </span>
                     </NavLink>
-
-                    <nav
-                        className={styles.navigation}
-                        aria-label="Main navigation"
-                    >
-                        <NavLink
-                            to={dashboardPath}
-                            className={({ isActive }) =>
-                                `${styles.navLink} ${isActive ? styles.active : ''}`
-                            }
-                        >
-                            My exams
-                        </NavLink>
-
-                        {user.role === 'teacher' && (
-                            <NavLink
-                                to="/teacher/reviews"
-                                className={({ isActive }) =>
-                                    `${styles.navLink} ${isActive ? styles.active : ''}`
-                                }
-                            >
-                                Review requests
-                            </NavLink>
-                        )}
-
-                        <NavLink
-                            to={`/${user.role}/help`}
-                            className={({ isActive }) =>
-                                `${styles.navLink} ${isActive ? styles.active : ''}`
-                            }
-                        >
-                            Help
-                        </NavLink>
-
-                        <NavLink
-                            to={`/${user.role}/profile`}
-                            className={({ isActive }) =>
-                                `${styles.navLink} ${isActive ? styles.active : ''}`
-                            }
-                        >
-                            Profile
-                        </NavLink>
-                    </nav>
 
                     <div className={styles.account}>
                         <div className={styles.user}>
-                            <span className={styles.userName}>
+                            <NavLink
+                                to={`/${user.role}/profile`}
+                                className={styles.userName}
+                            >
                                 {user.name}
-                            </span>
+                            </NavLink>
 
                             <span className={styles.role}>
                                 {user.role === 'teacher'
@@ -93,8 +64,62 @@ function PortalLayout() {
                             </span>
                         </div>
 
+                        <span
+                            className={styles.accountDivider}
+                            aria-hidden="true"
+                        />
+
                         <LogoutButton />
                     </div>
+                </div>
+
+                <div className={styles.navigationBar}>
+                    <nav
+                        className={styles.navigation}
+                        aria-label="Main navigation"
+                    >
+                        <div className={styles.navigationMain}>
+                            <NavLink
+                                to={dashboardPath}
+                                className={({ isActive }) =>
+                                    `${styles.navLink} ${isActive ? styles.active : ''}`
+                                }
+                            >
+                                My exams
+                            </NavLink>
+
+                            {user.role === 'teacher' && (
+                                <NavLink
+                                    to="/teacher/reviews"
+                                    className={({ isActive }) =>
+                                        `${styles.navLink} ${isActive ? styles.active : ''}`
+                                    }
+                                >
+                                    Review requests
+                                </NavLink>
+                            )}
+                        </div>
+
+                        <div className={styles.navigationSecondary}>
+                            <NavLink
+                                to={`/${user.role}/help`}
+                                className={({ isActive }) =>
+                                    `${styles.navLink} ${isActive ? styles.active : ''}`
+                                }
+                            >
+                                Help
+                            </NavLink>
+
+                            <NavLink
+                                to={`/${user.role}/profile`}
+                                className={({ isActive }) =>
+                                    `${styles.navLink} ${isActive ? styles.active : ''}`
+                                }
+                            >
+                                Profile
+                            </NavLink>
+                        </div>
+                    </nav>
                 </div>
             </header>
 
@@ -109,12 +134,21 @@ function PortalLayout() {
 
             <footer className={styles.footer}>
                 <div className={styles.footerContainer}>
-                    <span>
-                        © {new Date().getFullYear()} Evalia
-                    </span>
+                    <div className={styles.footerBrand}>
+                        <Logo size="small" />
 
-                    <span>
-                        National Exam Assessment Platform
+                        <span
+                            className={styles.footerDivider}
+                            aria-hidden="true"
+                        />
+
+                        <span>
+                            National Exam Assessment Platform
+                        </span>
+                    </div>
+
+                    <span className={styles.academic}>
+                        FEUP · Academic project
                     </span>
                 </div>
             </footer>

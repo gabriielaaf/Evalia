@@ -5,11 +5,14 @@ import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
 import { getTeacherReviewRequests, getReviewStatusLabel } from '../../utils/reviews';
 import type { ReviewStatus, ReviewRequest } from '../../types/review';
+import type { Exam } from '../../types/exam';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
 import Button from '../../components/common/Button/Button';
 import EmptyState from '../../components/common/EmptyState/EmptyState';
-import styles from './ExamDetails.module.css';
+import styles from './Exams.module.css';
+
+type ReviewFilter = 'all' | ReviewStatus;
 
 const statusVariants = {
     pending: 'warning',
@@ -17,12 +20,103 @@ const statusVariants = {
     resolved: 'success',
 } as const;
 
+const actionLabels = {
+    pending: 'Open request',
+    'in-review': 'Continue review',
+    resolved: 'View outcome',
+};
+
+interface ReviewRowProps {
+    review: ReviewRequest;
+    exam: Exam;
+    candidateCode: string;
+}
+
+function formatDate(date: string): string {
+    return new Date(date).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+function ReviewRow({
+    review,
+    exam,
+    candidateCode,
+}: ReviewRowProps) {
+    const questionCount = review.questionIds.length;
+    const action = actionLabels[review.status];
+
+    return (
+        <article className={styles.exam}>
+            <div className={styles.examIdentity}>
+                <span className={styles.examCode}>
+                    {exam.code} · {exam.year} · {exam.phase}
+                </span>
+
+                <h2>
+                    <Link to={`/teacher/reviews/${review.id}`}>
+                        {exam.subject}
+                    </Link>
+                </h2>
+
+                <p>
+                    Candidate {candidateCode}
+                </p>
+            </div>
+
+            <div className={styles.progress}>
+                <Badge variant={statusVariants[review.status]}>
+                    {getReviewStatusLabel(review.status)}
+                </Badge>
+
+                <p>
+                    {questionCount} {questionCount === 1
+                        ? 'question requested for review'
+                        : 'questions requested for review'}
+                </p>
+
+                <span className={styles.caption}>
+                    Submitted on {formatDate(review.submittedAt)}
+                </span>
+
+                {review.status === 'resolved' && review.resolvedAt && (
+                    <span className={styles.caption}>
+                        Completed on {formatDate(review.resolvedAt)}
+                    </span>
+                )}
+            </div>
+
+            <div className={styles.actions}>
+                <Link
+                    to={`/teacher/reviews/${review.id}`}
+                    className={
+                        review.status === 'resolved'
+                            ? styles.secondaryAction
+                            : styles.primaryAction
+                    }
+                    aria-label={`${action}: ${exam.subject}, candidate ${candidateCode}`}
+                >
+                    {action}
+
+                    <ArrowRight
+                        size={17}
+                        aria-hidden="true"
+                    />
+                </Link>
+            </div>
+        </article>
+    );
+}
+
 function Reviews() {
     const { user } = useAuth();
     const { exams } = useExams();
 
     const [search, setSearch] = useState('');
-    const [filter, setFilter] = useState<ReviewStatus | 'all'>('all');
+    const [year, setYear] = useState('all');
+    const [filter, setFilter] = useState<ReviewFilter>('all');
 
     if (!user) return null;
 
@@ -33,7 +127,8 @@ function Reviews() {
     } catch {
         return (
             <Alert variant="error">
-                Unable to load review requests. Please refresh the page.
+                Unable to load review requests.
+                Please refresh the page.
             </Alert>
         );
     }
@@ -50,207 +145,237 @@ function Reviews() {
             .find(answer => answer.studentId === review.studentId)
             ?.candidateCode ?? 'Unknown';
 
-        return [{ review, exam, candidateCode }];
+        return [{
+            review,
+            exam,
+            candidateCode,
+        }];
     });
 
-    const filteredEntries = entries.filter(({ review, exam, candidateCode }) => {
-        const matchesSearch = `${exam.subject} ${exam.code} ${exam.year} ${candidateCode}`
-            .toLowerCase()
-            .includes(search.trim().toLowerCase());
+    const years = [...new Set(
+        entries.map(({ exam }) => exam.year)
+    )].sort((a, b) => b - a);
 
-        const matchesFilter =
-            filter === 'all' || review.status === filter;
+    const pendingCount = entries.filter(
+        ({ review }) => review.status === 'pending'
+    ).length;
 
-        return matchesSearch && matchesFilter;
+    const inReviewCount = entries.filter(
+        ({ review }) => review.status === 'in-review'
+    ).length;
+
+    const resolvedCount = entries.filter(
+        ({ review }) => review.status === 'resolved'
+    ).length;
+
+    const filtered = entries.filter(
+        ({ review, exam, candidateCode }) => {
+            const query = search.trim().toLowerCase();
+
+            const matchesSearch =
+                `${exam.subject} ${exam.code} ${exam.year} ${exam.phase} ${candidateCode}`
+                    .toLowerCase()
+                    .includes(query);
+
+            const matchesYear =
+                year === 'all' ||
+                exam.year === Number(year);
+
+            const matchesFilter =
+                filter === 'all' ||
+                review.status === filter;
+
+            return (
+                matchesSearch &&
+                matchesYear &&
+                matchesFilter
+            );
+        }
+    );
+
+    const statusOrder: Record<ReviewStatus, number> = {
+        'in-review': 0,
+        pending: 1,
+        resolved: 2,
+    };
+
+    const sorted = [...filtered].sort((a, b) => {
+        const priority =
+            statusOrder[a.review.status] -
+            statusOrder[b.review.status];
+
+        if (priority !== 0) return priority;
+
+        return (
+            new Date(b.review.submittedAt).getTime() -
+            new Date(a.review.submittedAt).getTime()
+        );
     });
 
     function clearFilters() {
         setSearch('');
+        setYear('all');
         setFilter('all');
     }
 
     return (
         <div className={styles.page}>
             <header className={styles.heading}>
-                <div>
-                    <h1>Review requests</h1>
+                <h1>Review requests</h1>
 
-                    <p className={styles.metadata}>
-                        Manage student requests for exam reassessment.
-                    </p>
-                </div>
+                <p>
+                    Manage student review requests and
+                    reassess exam classifications.
+                </p>
             </header>
 
-            <section
-                className={styles.overview}
-                aria-label="Review overview"
+            {/* Status filters */}
+
+            <div
+                className={styles.tabs}
+                role="group"
+                aria-label="Filter review requests by status"
             >
-                <div className={styles.details}>
-                    <div className={styles.detail}>
-                        <span>Total requests</span>
+                <button
+                    type="button"
+                    className={
+                        filter === 'all'
+                            ? styles.active
+                            : ''
+                    }
+                    aria-pressed={filter === 'all'}
+                    onClick={() => setFilter('all')}
+                >
+                    All requests
+                    <span>{entries.length}</span>
+                </button>
 
-                        <strong>{reviews.length}</strong>
-                    </div>
+                <button
+                    type="button"
+                    className={
+                        filter === 'pending'
+                            ? styles.active
+                            : ''
+                    }
+                    aria-pressed={filter === 'pending'}
+                    onClick={() => setFilter('pending')}
+                >
+                    Pending
+                    <span>{pendingCount}</span>
+                </button>
 
-                    <div className={styles.detail}>
-                        <span>Pending</span>
+                <button
+                    type="button"
+                    className={
+                        filter === 'in-review'
+                            ? styles.active
+                            : ''
+                    }
+                    aria-pressed={filter === 'in-review'}
+                    onClick={() => setFilter('in-review')}
+                >
+                    In review
+                    <span>{inReviewCount}</span>
+                </button>
 
-                        <strong>
-                            {reviews.filter(item => item.status === 'pending').length}
-                        </strong>
-                    </div>
+                <button
+                    type="button"
+                    className={
+                        filter === 'resolved'
+                            ? styles.active
+                            : ''
+                    }
+                    aria-pressed={filter === 'resolved'}
+                    onClick={() => setFilter('resolved')}
+                >
+                    Resolved
+                    <span>{resolvedCount}</span>
+                </button>
+            </div>
 
-                    <div className={styles.detail}>
-                        <span>In review</span>
+            {/* Search and year filter */}
 
-                        <strong>
-                            {reviews.filter(item => item.status === 'in-review').length}
-                        </strong>
-                    </div>
+            <div className={styles.toolbar}>
+                <div className={styles.search}>
+                    <Search
+                        size={19}
+                        aria-hidden="true"
+                    />
 
-                    <div className={styles.detail}>
-                        <span>Resolved</span>
-
-                        <strong>
-                            {reviews.filter(item => item.status === 'resolved').length}
-                        </strong>
-                    </div>
-                </div>
-            </section>
-
-            <section className={styles.section}>
-                <div className={styles.sectionHeading}>
-                    <h2>Requests</h2>
-
-                    <span
-                        className={styles.count}
-                        aria-live="polite"
-                    >
-                        {filteredEntries.length} {filteredEntries.length === 1 ? 'request' : 'requests'}
-                    </span>
-                </div>
-
-                <div className={styles.toolbar}>
-                    <div className={styles.search}>
-                        <Search size={18} aria-hidden="true" />
-
-                        <input
-                            type="search"
-                            placeholder="Search exams or candidates..."
-                            aria-label="Search review requests"
-                            value={search}
-                            onChange={event =>
-                                setSearch(event.target.value)
-                            }
-                        />
-                    </div>
-
-                    <select
-                        className={styles.filter}
-                        aria-label="Filter by review status"
-                        value={filter}
+                    <input
+                        type="search"
+                        placeholder="Search exams or candidates..."
+                        aria-label="Search review requests"
+                        value={search}
                         onChange={event =>
-                            setFilter(event.target.value as ReviewStatus | 'all')
+                            setSearch(event.target.value)
                         }
-                    >
-                        <option value="all">
-                            All statuses
-                        </option>
-
-                        <option value="pending">
-                            Pending
-                        </option>
-
-                        <option value="in-review">
-                            In review
-                        </option>
-
-                        <option value="resolved">
-                            Resolved
-                        </option>
-                    </select>
+                    />
                 </div>
 
-                {filteredEntries.length > 0 ? (
-                    <div className={styles.tableContainer}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Exam</th>
-                                    <th scope="col">Candidate</th>
-                                    <th scope="col">Questions</th>
-                                    <th scope="col">Submitted</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Action</th>
-                                </tr>
-                            </thead>
+                <select
+                    className={styles.filter}
+                    aria-label="Filter review requests by year"
+                    value={year}
+                    onChange={event =>
+                        setYear(event.target.value)
+                    }
+                >
+                    <option value="all">
+                        All years
+                    </option>
 
-                            <tbody>
-                                {filteredEntries.map(({ review, exam, candidateCode }) => (
-                                    <tr key={review.id}>
-                                        <td>
-                                            <div className={styles.identity}>
-                                                <div>
-                                                    <strong>
-                                                        {exam.subject}
-                                                    </strong>
+                    {years.map(value => (
+                        <option
+                            key={value}
+                            value={value}
+                        >
+                            {value}
+                        </option>
+                    ))}
+                </select>
+            </div>
 
-                                                    <span>
-                                                        {exam.year} · {exam.phase}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </td>
+            {/* Review requests */}
 
-                                        <td>{candidateCode}</td>
+            <section
+                className={styles.examSection}
+                aria-label="Review requests"
+            >
+                <p
+                    className={styles.resultCount}
+                    aria-live="polite"
+                >
+                    {sorted.length} {sorted.length === 1
+                        ? 'request'
+                        : 'requests'}
+                </p>
 
-                                        <td>
-                                            {review.questionIds.length}
-                                        </td>
-
-                                        <td>
-                                            {new Date(review.submittedAt).toLocaleDateString('en-GB')}
-                                        </td>
-
-                                        <td>
-                                            <Badge variant={statusVariants[review.status]}>
-                                                {getReviewStatusLabel(review.status)}
-                                            </Badge>
-                                        </td>
-
-                                        <td>
-                                            <Link
-                                                to={`/teacher/reviews/${review.id}`}
-                                                className={styles.action}
-                                                aria-label={`View review request for candidate ${candidateCode}`}
-                                            >
-                                                View request
-
-                                                <ArrowRight
-                                                    size={16}
-                                                    aria-hidden="true"
-                                                />
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                {sorted.length > 0 ? (
+                    <div className={styles.examList}>
+                        {sorted.map(({ review, exam, candidateCode }) => (
+                            <ReviewRow
+                                key={review.id}
+                                review={review}
+                                exam={exam}
+                                candidateCode={candidateCode}
+                            />
+                        ))}
                     </div>
                 ) : (
                     <EmptyState
                         title={
-                            reviews.length === 0
+                            entries.length === 0
                                 ? 'No review requests yet'
                                 : 'No matching requests'
                         }
                         description={
-                            reviews.length === 0
+                            entries.length === 0
                                 ? 'Student review requests will appear here when they are submitted.'
-                                : 'Try adjusting your search or status filter.'
+                                : 'No review requests match your current filters.'
                         }
                         action={
-                            reviews.length > 0 && (
+                            entries.length > 0 && (
                                 <Button
                                     variant="outline"
                                     onClick={clearFilters}
