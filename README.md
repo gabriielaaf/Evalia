@@ -52,30 +52,35 @@ The platform brings teachers and students into a shared environment, reducing un
 ## Assessment workflow
 
 ```mermaid
-graph TD
-    A["Teacher marks answers"] --> B["Submit corrections"]
-    B --> C["Publish results"]
-    C --> D["Student consults results"]
-    D --> E["Request review"]
-    E --> F["Pending"]
+flowchart TD
+    A["Teacher marks candidate answers"]
+    B["Submit corrections"]
+    C["Publish exam results"]
+    D["Student consults grades and feedback"]
+    E["Student submits review request"]
+    F["Pending"]
+    G["In review"]
+    H["Teacher completes reassessment"]
+    I["Resolved"]
+    J["Student consults revised results"]
+
+    A --> B --> C --> D --> E --> F
     F -->|Edit request| F
     F -->|Cancel request| D
-    F -->|Start review| G["In review"]
-    G --> H["Teacher completes review"]
-    H --> I["Resolved"]
-    I --> J["Student consults revised results"]
+    F -->|Teacher starts review| G
+    G --> H --> I --> J
 
-    classDef teacher fill:#0b3152,color:#ffffff,stroke:#0b3152
-    classDef student fill:#edf3f8,color:#0b3152,stroke:#0b3152
-    classDef status fill:#fff4d6,color:#704d00,stroke:#e5ae16
+    classDef teacher fill:#0b3152,stroke:#0b3152,color:#ffffff,stroke-width:1px
+    classDef student fill:#edf3f8,stroke:#94a9bc,color:#0b3152,stroke-width:1px
+    classDef status fill:#fff4d6,stroke:#d9bd79,color:#805b00,stroke-width:1px
 
     class A,B,C,H teacher
     class D,E,J student
     class F,G,I status
 ```
 
-A pending review request can be edited or cancelled by the student.
-Once the teacher starts the reassessment, the request becomes read-only.
+A pending request can be modified or cancelled by the student.
+Once reassessment starts, the request becomes read-only.
 
 ## Getting started
 
