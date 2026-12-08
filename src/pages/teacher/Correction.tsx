@@ -1,22 +1,73 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Check, ArrowLeft, ChevronLeft, ChevronRight, Save, CircleCheck, CircleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+    Check,
+    ArrowLeft,
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
+    Save,
+    CircleCheck,
+    CircleAlert,
+    Circle,
+} from 'lucide-react';
+
 import { useAuth } from '../../hooks/useAuth';
 import { useExams } from '../../hooks/useExams';
 import { useConfirm } from '../../hooks/useConfirm';
-import { loadCorrectionDraft, saveCorrectionDraft, clearCorrectionDraft } from '../../utils/correctionDrafts';
-import type { Exam, Question, StudentAnswer } from '../../types/exam';
+
+import {
+    loadCorrectionDraft,
+    saveCorrectionDraft,
+    clearCorrectionDraft,
+    getCorrectionStatus,
+    getCorrectionStatusLabel,
+} from '../../utils/correctionDrafts';
+
+import {
+    getCorrectionPath,
+    getExamWorkspacePath,
+} from '../../utils/examWorkspace';
+
+import type {
+    Exam,
+    Question,
+    StudentAnswer,
+} from '../../types/exam';
+
+import type { CorrectionStatus } from '../../utils/correctionDrafts';
+
 import Breadcrumbs from '../../layout/Breadcrumbs';
 import Badge from '../../components/common/Badge/Badge';
 import Button from '../../components/common/Button/Button';
 import Alert from '../../components/common/Alert/Alert';
+import EmptyState from '../../components/common/EmptyState/EmptyState';
 import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
+
 import styles from './Correction.module.css';
 
 interface CorrectionWorkspaceProps {
     exam: Exam;
     question: Question;
     answer: StudentAnswer;
+}
+
+const statusVariants = {
+    pending: 'neutral',
+    draft: 'warning',
+    corrected: 'success',
+    'pending-changes': 'warning',
+} as const;
+
+const shortStatusLabels = {
+    pending: 'Not corrected',
+    draft: 'Draft',
+    corrected: 'Corrected',
+    'pending-changes': 'Pending changes',
+};
+
+function needsMarking(status: CorrectionStatus): boolean {
+    return status !== 'corrected';
 }
 
 function CorrectionWorkspace({
@@ -26,6 +77,7 @@ function CorrectionWorkspace({
 }: CorrectionWorkspaceProps) {
     const { submitCorrection } = useExams();
     const { confirm } = useConfirm();
+    const navigate = useNavigate();
 
     const readOnly = exam.resultsPublished;
 
@@ -64,6 +116,7 @@ function CorrectionWorkspace({
     const [draftError, setDraftError] = useState(false);
     const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
+    const [nextPath, setNextPath] = useState<string | null>(null);
 
     const questionNumber = exam.questions.indexOf(question) + 1;
 
@@ -74,13 +127,38 @@ function CorrectionWorkspace({
     const previousCandidate = question.answers[candidateIndex - 1];
     const nextCandidate = question.answers[candidateIndex + 1];
 
-    const questionPath = `/teacher/exams/${exam.id}/questions/${question.id}`;
+    const workspacePath = getExamWorkspacePath(
+        exam.id,
+        'marking',
+        question.id
+    );
+
+    const candidates = question.answers.map(candidate => ({
+        answer: candidate,
+        status: getCorrectionStatus(
+            exam,
+            question,
+            candidate
+        ),
+    }));
+
+    const correctedCount = candidates.filter(
+        item => item.answer.correction !== null
+    ).length;
+
+    const nextUnfinished = [
+        ...candidates.slice(candidateIndex + 1),
+        ...candidates.slice(0, candidateIndex),
+    ].find(item => needsMarking(item.status));
 
     const awardedPoints = question.criteria
         .filter(criterion =>
             selectedCriteria.includes(criterion.id)
         )
-        .reduce((total, criterion) => total + criterion.points, 0);
+        .reduce(
+            (total, criterion) => total + criterion.points,
+            0
+        );
 
     const deductionPoints = Number(deductions);
 
@@ -92,6 +170,18 @@ function CorrectionWorkspace({
         awardedPoints - deductionPoints <= question.maxScore;
 
     const totalScore = awardedPoints - deductionPoints;
+
+    const currentStatus = getCorrectionStatus(
+        exam,
+        question,
+        answer
+    );
+
+    useEffect(() => {
+        if (nextPath && !draftError) {
+            navigate(nextPath);
+        }
+    }, [nextPath, draftError, navigate]);
 
     function persistDraft(
         criteria: number[],
@@ -115,7 +205,8 @@ function CorrectionWorkspace({
                     deductions: deductionValue,
                     feedback: justification,
                     savedAt,
-                    baseCorrectedAt: answer.correction?.correctedAt ?? null,
+                    baseCorrectedAt:
+                        answer.correction?.correctedAt ?? null,
                 }
             );
 
@@ -127,14 +218,14 @@ function CorrectionWorkspace({
     }
 
     function toggleCriterion(criterionId: number) {
-        const updatedCriteria = selectedCriteria.includes(criterionId)
+        const updated = selectedCriteria.includes(criterionId)
             ? selectedCriteria.filter(id => id !== criterionId)
             : [...selectedCriteria, criterionId];
 
-        setSelectedCriteria(updatedCriteria);
+        setSelectedCriteria(updated);
 
         persistDraft(
-            updatedCriteria,
+            updated,
             deductions,
             feedback
         );
@@ -160,13 +251,58 @@ function CorrectionWorkspace({
         );
     }
 
-    async function handleSubmit() {
+    function handleQuestionChange(questionId: number) {
+        const destination = exam.questions.find(
+            item => item.id === questionId
+        );
+
+        if (!destination) return;
+
+        const matchingCandidate = destination.answers.find(
+            item => item.studentId === answer.studentId
+        );
+
+        const firstPending = destination.answers.find(
+            item =>
+                needsMarking(
+                    getCorrectionStatus(
+                        exam,
+                        destination,
+                        item
+                    )
+                )
+        );
+
+        const candidate =
+            matchingCandidate ??
+            firstPending ??
+            destination.answers[0];
+
+        navigate(
+            candidate
+                ? getCorrectionPath(
+                    exam.id,
+                    destination.id,
+                    candidate.studentId
+                )
+                : getExamWorkspacePath(
+                    exam.id,
+                    'marking',
+                    destination.id
+                )
+        );
+    }
+
+    async function handleSubmit(advance = false) {
+        if (readOnly) return;
+
         setSuccess('');
         setError('');
 
         if (!validDeductions) {
             setError(
-                `Deductions must be between 0 and ${awardedPoints} points, and the final score cannot exceed ${question.maxScore} points.`
+                `Deductions must be between 0 and ${awardedPoints} points. ` +
+                `The final score cannot exceed ${question.maxScore} points.`
             );
 
             return;
@@ -180,6 +316,10 @@ function CorrectionWorkspace({
             return;
         }
 
+        const next = advance
+            ? nextUnfinished?.answer
+            : undefined;
+
         const confirmed = await confirm({
             title: answer.correction
                 ? 'Update correction?'
@@ -189,12 +329,16 @@ function CorrectionWorkspace({
                 `Candidate ${answer.candidateCode}\n\n` +
                 `Points awarded: ${awardedPoints} pts\n` +
                 `Deductions: ${deductionPoints} pts\n` +
-                `Final score: ${totalScore} / ${question.maxScore} pts\n\n` +
-                'Please verify the classification before confirming.',
+                `Final score: ${totalScore} / ${question.maxScore} pts` +
+                (next
+                    ? `\n\nContinue to candidate ${next.candidateCode} after submission.`
+                    : ''),
 
-            confirmLabel: answer.correction
-                ? 'Update correction'
-                : 'Submit correction',
+            confirmLabel: next
+                ? 'Submit & next'
+                : answer.correction
+                    ? 'Update correction'
+                    : 'Submit correction',
 
             cancelLabel: 'Continue editing',
         });
@@ -231,6 +375,16 @@ function CorrectionWorkspace({
         setDraftSavedAt(null);
         setDraftError(false);
         setSuccess('Correction successfully submitted.');
+
+        if (next) {
+            setNextPath(
+                getCorrectionPath(
+                    exam.id,
+                    question.id,
+                    next.studentId
+                )
+            );
+        }
     }
 
     function formatTime(date: string): string {
@@ -255,12 +409,12 @@ function CorrectionWorkspace({
                         to: '/teacher/exams',
                     },
                     {
-                        label: `${exam.subject} · ${exam.year}`,
-                        to: `/teacher/exams/${exam.id}`,
+                        label: `${exam.subject} · ${exam.year} · ${exam.phase}`,
+                        to: workspacePath,
                     },
                     {
                         label: `Question ${questionNumber}`,
-                        to: questionPath,
+                        to: workspacePath,
                     },
                     {
                         label: `Candidate ${answer.candidateCode}`,
@@ -268,120 +422,236 @@ function CorrectionWorkspace({
                 ]}
             />
 
-            {/* Heading */}
+            {/* Page heading */}
 
             <header className={styles.heading}>
                 <div>
                     <p className={styles.metadata}>
-                        Question {questionNumber} · Candidate {answer.candidateCode}
+                        {exam.code} · {exam.year} · {exam.phase}
                     </p>
 
-                    <h1>{question.title}</h1>
+                    <h1>{exam.subject}</h1>
                 </div>
 
-                <div className={styles.headingActions}>
-                    <Badge
-                        variant={
-                            answer.correction
-                                ? 'success'
-                                : 'neutral'
-                        }
-                    >
-                        {answer.correction
-                            ? 'Corrected'
-                            : 'Not corrected'}
-                    </Badge>
+                <Link
+                    to={workspacePath}
+                    className={styles.backLink}
+                >
+                    <ArrowLeft
+                        size={17}
+                        aria-hidden="true"
+                    />
 
-                    {!readOnly && draftError && (
-                        <Badge variant="error">
-                            Unsaved changes
-                        </Badge>
-                    )}
-
-                    {!readOnly && !draftError && draftSavedAt && (
-                        <Badge variant="warning">
-                            {answer.correction
-                                ? 'Pending changes'
-                                : 'Draft'}
-                        </Badge>
-                    )}
-                </div>
+                    Back to exam
+                </Link>
             </header>
 
-            {/* Candidate navigation */}
+            {/* Workspace navigation */}
 
-            <nav
-                className={styles.candidateNavigation}
-                aria-label="Candidate navigation"
-            >
-                {previousCandidate ? (
-                    <Link
-                        to={`${questionPath}/students/${previousCandidate.studentId}`}
-                        className={styles.navigationLink}
+            <div className={styles.toolbar}>
+                <div className={styles.questionSelector}>
+                    <label htmlFor="question-selector">
+                        Question
+                    </label>
+
+                    <select
+                        id="question-selector"
+                        value={question.id}
+                        onChange={event =>
+                            handleQuestionChange(
+                                Number(event.target.value)
+                            )
+                        }
                     >
-                        <ChevronLeft size={18} aria-hidden="true" />
-                        Previous candidate
-                    </Link>
-                ) : (
-                    <span className={styles.disabledNavigation}>
-                        <ChevronLeft size={18} aria-hidden="true" />
-                        Previous candidate
+                        {exam.questions.map((item, index) => (
+                            <option
+                                key={item.id}
+                                value={item.id}
+                            >
+                                {index + 1}. {item.title}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                <nav
+                    className={styles.candidateNavigation}
+                    aria-label="Candidate navigation"
+                >
+                    {previousCandidate ? (
+                        <Link
+                            to={getCorrectionPath(
+                                exam.id,
+                                question.id,
+                                previousCandidate.studentId
+                            )}
+                            className={styles.navigationButton}
+                            aria-label="Previous candidate"
+                            title="Previous candidate"
+                        >
+                            <ChevronLeft
+                                size={20}
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    ) : (
+                        <span className={styles.disabledNavigation}>
+                            <ChevronLeft
+                                size={20}
+                                aria-hidden="true"
+                            />
+                        </span>
+                    )}
+
+                    <span className={styles.candidatePosition}>
+                        Candidate {candidateIndex + 1} of{' '}
+                        {question.answers.length}
                     </span>
-                )}
 
-                <span className={styles.candidatePosition}>
-                    Candidate {candidateIndex + 1} of {question.answers.length}
-                </span>
-
-                {nextCandidate ? (
-                    <Link
-                        to={`${questionPath}/students/${nextCandidate.studentId}`}
-                        className={styles.navigationLink}
-                    >
-                        Next candidate
-                        <ChevronRight size={18} aria-hidden="true" />
-                    </Link>
-                ) : (
-                    <span className={styles.disabledNavigation}>
-                        Next candidate
-                        <ChevronRight size={18} aria-hidden="true" />
-                    </span>
-                )}
-            </nav>
-
-            {/* Published exam information */}
+                    {nextCandidate ? (
+                        <Link
+                            to={getCorrectionPath(
+                                exam.id,
+                                question.id,
+                                nextCandidate.studentId
+                            )}
+                            className={styles.navigationButton}
+                            aria-label="Next candidate"
+                            title="Next candidate"
+                        >
+                            <ChevronRight
+                                size={20}
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    ) : (
+                        <span className={styles.disabledNavigation}>
+                            <ChevronRight
+                                size={20}
+                                aria-hidden="true"
+                            />
+                        </span>
+                    )}
+                </nav>
+            </div>
 
             {readOnly && (
                 <Alert variant="info">
                     The results of this exam have been published.
-                    Corrections can no longer be modified outside
-                    the exam review process.
+                    Corrections are now read-only.
                 </Alert>
             )}
 
-            {/* Correction workspace */}
+            {/* Three-column workspace */}
 
             <div className={styles.workspace}>
-                <div className={styles.document}>
 
-                    {/* Question statement */}
+                {/* Candidate sidebar */}
+
+                <aside className={styles.sidebar}>
+                    <div className={styles.sidebarHeading}>
+                        <h2>Candidates</h2>
+
+                        <p>
+                            {correctedCount} of {candidates.length} corrected
+                        </p>
+                    </div>
+
+                    <nav
+                        className={styles.candidateList}
+                        aria-label="Candidate answers"
+                    >
+                        {candidates.map(candidate => {
+                            const active =
+                                candidate.answer.studentId ===
+                                answer.studentId;
+
+                            const status = candidate.status;
+
+                            return (
+                                <Link
+                                    key={candidate.answer.studentId}
+                                    to={getCorrectionPath(
+                                        exam.id,
+                                        question.id,
+                                        candidate.answer.studentId
+                                    )}
+                                    className={
+                                        `${styles.candidateLink} ` +
+                                        `${active ? styles.activeCandidate : ''}`
+                                    }
+                                    aria-current={
+                                        active ? 'page' : undefined
+                                    }
+                                >
+                                    <span className={styles.candidateIdentity}>
+                                        <strong>
+                                            {candidate.answer.candidateCode}
+                                        </strong>
+
+                                        <small>
+                                            {active && draftError
+                                                ? 'Unsaved changes'
+                                                : shortStatusLabels[status]}
+                                        </small>
+                                    </span>
+
+                                    {status === 'corrected' ? (
+                                        <CircleCheck
+                                            size={17}
+                                            className={styles.completeIcon}
+                                            aria-hidden="true"
+                                        />
+                                    ) : status === 'pending' ? (
+                                        <Circle
+                                            size={17}
+                                            className={styles.pendingIcon}
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <CircleAlert
+                                            size={17}
+                                            className={styles.draftIcon}
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                </aside>
+
+                {/* Question and student answer */}
+
+                <div className={styles.document}>
+                    <header className={styles.documentHeader}>
+                        <div>
+                            <p className={styles.metadata}>
+                                Question {questionNumber}
+                            </p>
+
+                            <h2>{question.title}</h2>
+                        </div>
+
+                        <span className={styles.maximumScore}>
+                            {question.maxScore} pts
+                        </span>
+                    </header>
 
                     <section className={styles.statement}>
-                        <div className={styles.sectionHeading}>
-                            <h2>Question statement</h2>
-
-                            <span>
-                                {question.maxScore} points
-                            </span>
-                        </div>
+                        <h3>Question statement</h3>
 
                         <p>{question.statement}</p>
                     </section>
 
-                    {/* Student answer */}
-
                     <section className={styles.answer}>
-                        <h2>Student answer</h2>
+                        <div className={styles.answerHeading}>
+                            <h3>Student answer</h3>
+
+                            <span>
+                                Candidate {answer.candidateCode}
+                            </span>
+                        </div>
 
                         <div className={styles.answerContent}>
                             {answer.answer || 'No answer submitted.'}
@@ -389,20 +659,29 @@ function CorrectionWorkspace({
                     </section>
                 </div>
 
-                {/* Marking panel */}
+                {/* Marking tools */}
 
                 <aside className={styles.markingPanel}>
+                    <div className={styles.panelHeading}>
+                        <h2>Marking</h2>
+
+                        <Badge
+                            variant={
+                                draftError
+                                    ? 'error'
+                                    : statusVariants[currentStatus]
+                            }
+                        >
+                            {draftError
+                                ? 'Unsaved changes'
+                                : getCorrectionStatusLabel(currentStatus)}
+                        </Badge>
+                    </div>
 
                     {/* Marking criteria */}
 
                     <section className={styles.criteriaSection}>
-                        <h2>Marking criteria</h2>
-
-                        <p className={styles.description}>
-                            {readOnly
-                                ? 'Criteria satisfied by the answer.'
-                                : 'Select the criteria satisfied by the answer.'}
-                        </p>
+                        <h3>Marking criteria</h3>
 
                         <fieldset
                             className={styles.criteria}
@@ -410,14 +689,16 @@ function CorrectionWorkspace({
                             aria-label="Marking criteria"
                         >
                             {question.criteria.map(criterion => {
-                                const selected = selectedCriteria.includes(
-                                    criterion.id
-                                );
+                                const selected =
+                                    selectedCriteria.includes(criterion.id);
 
                                 return (
                                     <label
                                         key={criterion.id}
-                                        className={`${styles.criterion} ${selected ? styles.selected : ''}`}
+                                        className={
+                                            `${styles.criterion} ` +
+                                            `${selected ? styles.selected : ''}`
+                                        }
                                     >
                                         <input
                                             type="checkbox"
@@ -443,13 +724,13 @@ function CorrectionWorkspace({
                     {/* Grading summary */}
 
                     <section className={styles.gradingSection}>
-                        <h2>Grading summary</h2>
+                        <h3>Grading summary</h3>
 
                         <div className={styles.gradingRow}>
                             <span>Points awarded</span>
 
                             <strong>
-                                {awardedPoints} / {question.maxScore} pts
+                                {awardedPoints} pts
                             </strong>
                         </div>
 
@@ -468,30 +749,23 @@ function CorrectionWorkspace({
                                     max={awardedPoints}
                                     step={1}
                                     value={deductions}
+                                    readOnly={readOnly}
                                     aria-invalid={!validDeductions}
                                     aria-describedby={
                                         validDeductions
-                                            ? 'deduction-hint'
-                                            : 'deduction-hint deduction-error'
+                                            ? undefined
+                                            : 'deduction-error'
                                     }
                                     onChange={event =>
                                         handleDeductionsChange(
                                             event.target.value
                                         )
                                     }
-                                    readOnly={readOnly}
                                 />
 
                                 <span>pts</span>
                             </div>
                         </div>
-
-                        <p
-                            id="deduction-hint"
-                            className={styles.deductionHint}
-                        >
-                            Apply deductions according to the marking guidelines.
-                        </p>
 
                         {!validDeductions && (
                             <p
@@ -499,8 +773,7 @@ function CorrectionWorkspace({
                                 className={styles.validationError}
                                 role="alert"
                             >
-                                Deductions must be non-negative whole numbers
-                                and cannot exceed the awarded points.
+                                Enter a valid number of deducted points.
                                 The final score must not exceed the
                                 maximum question score.
                             </p>
@@ -531,21 +804,25 @@ function CorrectionWorkspace({
                             Grading justification
 
                             {!readOnly && deductionPoints > 0 && (
-                                <span className={styles.required}> *</span>
+                                <span className={styles.required}>
+                                    {' '}*
+                                </span>
                             )}
                         </label>
 
                         <textarea
                             id="feedback"
-                            placeholder="Explain the awarded score and any point deductions..."
-                            value={feedback}
-                            onChange={event =>
-                                handleFeedbackChange(event.target.value)
-                            }
-                            required={!readOnly && deductionPoints > 0}
-                            readOnly={readOnly}
-                            aria-describedby="feedback-hint"
                             rows={5}
+                            value={feedback}
+                            readOnly={readOnly}
+                            required={!readOnly && deductionPoints > 0}
+                            placeholder="Explain the awarded score..."
+                            aria-describedby="feedback-hint"
+                            onChange={event =>
+                                handleFeedbackChange(
+                                    event.target.value
+                                )
+                            }
                         />
 
                         <p
@@ -553,138 +830,118 @@ function CorrectionWorkspace({
                             className={styles.description}
                         >
                             {readOnly
-                                ? 'Justification available to the student.'
+                                ? 'Feedback available to the student.'
                                 : deductionPoints > 0
-                                    ? 'A justification is required when points are deducted.'
-                                    : 'Provide feedback to help the student understand the awarded score.'}
+                                    ? 'A justification is required for deductions.'
+                                    : 'Provide feedback on the awarded score.'}
                         </p>
                     </section>
-
-                    {/* Draft save status */}
-
-                    {!readOnly && (
-                        <div
-                            className={styles.saveStatus}
-                            aria-live="polite"
-                        >
-                            {draftError ? (
-                                <span className={styles.saveError}>
-                                    <CircleAlert
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-
-                                    Draft could not be saved.
-                                </span>
-                            ) : draftSavedAt ? (
-                                <span className={styles.saved}>
-                                    <CircleCheck
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-
-                                    Draft saved at {formatTime(draftSavedAt)}
-                                </span>
-                            ) : answer.correction ? (
-                                <span className={styles.saved}>
-                                    <CircleCheck
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-
-                                    Correction submitted
-                                </span>
-                            ) : (
-                                <span>
-                                    <Save
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-
-                                    Changes are saved automatically
-                                </span>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Feedback messages */}
-
-                    {success && (
-                        <Alert variant="success">
-                            {success}
-                        </Alert>
-                    )}
-
-                    {error && (
-                        <Alert variant="error">
-                            {error}
-                        </Alert>
-                    )}
-
-                    {/* Submission actions */}
-
-                    {!readOnly && (
-                        <div className={styles.submissionActions}>
-                            <Button
-                                variant="outline"
-                                fullWidth
-                                onClick={() =>
-                                    persistDraft(
-                                        selectedCriteria,
-                                        deductions,
-                                        feedback
-                                    )
-                                }
-                            >
-                                <Save
-                                    size={18}
-                                    aria-hidden="true"
-                                />
-
-                                Save draft
-                            </Button>
-
-                            <Button
-                                size="large"
-                                fullWidth
-                                onClick={handleSubmit}
-                                disabled={!validDeductions}
-                            >
-                                <Check
-                                    size={18}
-                                    aria-hidden="true"
-                                />
-
-                                {answer.correction
-                                    ? 'Update correction'
-                                    : 'Submit correction'}
-                            </Button>
-                        </div>
-                    )}
                 </aside>
             </div>
 
-            {/* Bottom navigation */}
+            {success && (
+                <Alert variant="success">
+                    {success}
+                </Alert>
+            )}
 
-            <div className={styles.bottomNavigation}>
-                <Link
-                    to={questionPath}
-                    className={styles.backLink}
-                >
-                    <ArrowLeft
-                        size={18}
-                        aria-hidden="true"
-                    />
+            {error && (
+                <Alert variant="error">
+                    {error}
+                </Alert>
+            )}
 
-                    Back to candidate answers
-                </Link>
-            </div>
+            {/* Automatic save status and submission actions */}
+
+            {!readOnly && (
+                <div className={styles.actionBar}>
+                    <div
+                        className={styles.saveStatus}
+                        aria-live="polite"
+                    >
+                        {draftError ? (
+                            <span className={styles.saveError}>
+                                <CircleAlert
+                                    size={17}
+                                    aria-hidden="true"
+                                />
+
+                                Draft could not be saved
+                            </span>
+                        ) : draftSavedAt ? (
+                            <span className={styles.saved}>
+                                <CircleCheck
+                                    size={17}
+                                    aria-hidden="true"
+                                />
+
+                                Automatically saved at{' '}
+                                {formatTime(draftSavedAt)}
+                            </span>
+                        ) : answer.correction ? (
+                            <span className={styles.saved}>
+                                <CircleCheck
+                                    size={17}
+                                    aria-hidden="true"
+                                />
+
+                                Correction submitted
+                            </span>
+                        ) : (
+                            <span>
+                                <Save
+                                    size={17}
+                                    aria-hidden="true"
+                                />
+
+                                Changes are saved automatically
+                            </span>
+                        )}
+                    </div>
+
+                    <div className={styles.actions}>
+                        <Button
+                            variant={
+                                nextUnfinished
+                                    ? 'outline'
+                                    : 'primary'
+                            }
+                            disabled={!validDeductions}
+                            onClick={() => handleSubmit()}
+                        >
+                            <Check
+                                size={17}
+                                aria-hidden="true"
+                            />
+
+                            {answer.correction
+                                ? 'Update correction'
+                                : 'Submit correction'}
+                        </Button>
+
+                        {nextUnfinished && (
+                            <Button
+                                disabled={!validDeductions}
+                                onClick={() => handleSubmit(true)}
+                            >
+                                Submit &amp; next
+
+                                <ArrowRight
+                                    size={18}
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
 
 function Correction() {
     const { examId, questionId, studentId } = useParams();
+
     const { user } = useAuth();
     const { exams } = useExams();
 
@@ -704,18 +961,24 @@ function Correction() {
 
     if (!exam || !question || !answer) {
         return (
-            <div className={styles.empty}>
-                <h1>Answer not found</h1>
+            <EmptyState
+                headingLevel={1}
+                title="Answer unavailable"
+                description="This candidate answer could not be found or is not available to your account."
+                action={
+                    <Link
+                        to="/teacher/exams"
+                        className={styles.backLink}
+                    >
+                        <ArrowLeft
+                            size={17}
+                            aria-hidden="true"
+                        />
 
-                <p>This answer is unavailable.</p>
-
-                <Link
-                    to="/teacher/exams"
-                    className={styles.backLink}
-                >
-                    Back to my exams
-                </Link>
-            </div>
+                        Back to my exams
+                    </Link>
+                }
+            />
         );
     }
 
