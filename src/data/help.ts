@@ -18,13 +18,13 @@ export const commonHelp: HelpCategory = {
             id: 'password',
             question: 'How can I change my password?',
             answer:
-                'Open your profile and select Change password. Follow the account verification process to set a new password.',
+                'Open Profile and select Change password. Follow the account verification process.',
         },
         {
             id: 'personal-information',
             question: 'Can I change my personal information?',
             answer:
-                'Your personal information is associated with your educational institution. Contact your institution if your name or email address is incorrect.',
+                'Your personal information is managed by your educational institution. Contact your institution if your name or email address needs to be updated.',
         },
         {
             id: 'sign-out',
@@ -44,37 +44,55 @@ export const teacherHelp: HelpCategory[] = [
                 id: 'start-correction',
                 question: 'How do I start correcting an exam?',
                 answer:
-                    'Open My exams, select an assigned exam and choose a question. Select a candidate answer to open the correction workspace.',
+                    'Open My exams and select Start marking or Continue marking to access an answer that requires correction. You can also select View exam and open the Marking tab to choose a specific question and candidate.',
+            },
+            {
+                id: 'change-question',
+                question: 'How can I switch between questions?',
+                answer:
+                    'Use the question selector at the top of the correction workspace. You can change questions without returning to the exam overview.',
+            },
+            {
+                id: 'change-candidate',
+                question: 'How can I switch between candidates?',
+                answer:
+                    'Select a candidate from the candidate sidebar or use the previous and next navigation buttons.',
             },
             {
                 id: 'score',
                 question: 'How is the classification calculated?',
                 answer:
-                    'The platform adds the points associated with the selected marking criteria and subtracts any deductions. The final score is calculated automatically.',
+                    'The score is calculated by adding the points associated with the selected marking criteria and subtracting any point deductions.',
             },
             {
                 id: 'deductions',
                 question: 'How do I apply point deductions?',
                 answer:
-                    'Enter the number of points to deduct in the grading summary. A justification is required whenever deductions are applied.',
+                    'Enter the points to deduct in the grading summary. You must provide a justification whenever deductions are applied.',
             },
             {
                 id: 'autosave',
                 question: 'Are my corrections saved automatically?',
                 answer:
-                    'Yes. Changes to marking criteria, deductions and feedback are automatically saved as drafts in the browser. Check the save indicator to confirm that your changes have been stored.',
+                    'Yes. Changes to criteria, deductions and feedback are automatically saved as drafts in your browser. The save indicator confirms whether the latest changes have been stored.',
             },
             {
                 id: 'draft',
                 question: 'What is the difference between a draft and a submitted correction?',
                 answer:
-                    'A draft contains work that has not yet been submitted. Only submitted corrections count towards the marking progress of an exam.',
+                    'A draft contains work that has not been submitted. Submitting a correction finalises the current classification. Unsubmitted drafts must be resolved before exam results can be published.',
+            },
+            {
+                id: 'submit-next',
+                question: 'What does Submit & next do?',
+                answer:
+                    'It submits the current correction and opens the next candidate with an unfinished correction for the same question. You do not need to return to the candidate list.',
             },
             {
                 id: 'update-correction',
                 question: 'Can I modify a submitted correction?',
                 answer:
-                    'Yes, provided that the exam results have not yet been published. After publication, classifications can only be modified through the exam review process.',
+                    'Yes, while the exam results remain unpublished. After publication, corrections become read-only and classifications can only be reassessed through the review process.',
             },
         ],
     },
@@ -84,15 +102,15 @@ export const teacherHelp: HelpCategory[] = [
         questions: [
             {
                 id: 'publish',
-                question: 'When can I publish exam results?',
+                question: 'How can I publish exam results?',
                 answer:
-                    'Results can be published when all candidate answers have been corrected and there are no unsubmitted correction drafts.',
+                    'Open the Publication tab of an exam. Results can be published once all candidate answers have been corrected and no unsubmitted correction drafts remain.',
             },
             {
                 id: 'after-publication',
                 question: 'What happens after I publish results?',
                 answer:
-                    'Students gain access to their classifications, marking criteria and feedback. Regular corrections become read-only.',
+                    'Students gain access to their classifications, marking criteria and grading feedback. Submitted corrections become read-only.',
             },
         ],
     },
@@ -104,19 +122,25 @@ export const teacherHelp: HelpCategory[] = [
                 id: 'receive-review',
                 question: 'Where can I find student review requests?',
                 answer:
-                    'Open Review requests in the navigation bar. You can search for requests and filter them by their current status.',
+                    'Open Review requests in the main navigation. You can search for requests and filter them by their current status.',
             },
             {
                 id: 'resolve-review',
                 question: 'How do I complete a review?',
                 answer:
-                    'Open the request, start the review and reassess each requested question. Provide a justification for every decision before completing the review.',
+                    'Open a review request and select Start review. Reassess the requested questions using the question sidebar. Provide a justification for every decision and select Complete review.',
+            },
+            {
+                id: 'review-drafts',
+                question: 'Are my review changes saved automatically?',
+                answer:
+                    'Review changes are preserved while switching between questions in the same workspace. They are saved permanently when the review is completed. Leaving the page before completion may discard unfinished changes.',
             },
             {
                 id: 'review-history',
                 question: 'Is the original classification preserved?',
                 answer:
-                    'Yes. Once a review is completed, both the original and revised classifications remain available for comparison.',
+                    'Yes. After a review is completed, both the original and revised classifications remain available for comparison.',
             },
         ],
     },
@@ -131,7 +155,7 @@ export const studentHelp: HelpCategory[] = [
                 id: 'find-exams',
                 question: 'Where can I find my exams?',
                 answer:
-                    'Open My exams in the navigation bar. You can search your examination history and filter exams by their results status.',
+                    'Open My exams in the main navigation. You can search for exams and filter them by year or publication status.',
             },
             {
                 id: 'unpublished',
@@ -143,7 +167,13 @@ export const studentHelp: HelpCategory[] = [
                 id: 'feedback',
                 question: 'How can I understand my classification?',
                 answer:
-                    'Open a published exam and select a question. You can consult your answer, marking criteria, awarded points, deductions and teacher justification.',
+                    'Open a published exam and select the Answers tab. Choose a question to consult your submitted answer, marking criteria, awarded points, deductions and teacher feedback.',
+            },
+            {
+                id: 'final-score',
+                question: 'Where can I find my final score?',
+                answer:
+                    'Your final score is displayed on My exams once the results are published. Open the Overview tab of an exam for a breakdown of the scores awarded to each question.',
             },
         ],
     },
@@ -155,25 +185,31 @@ export const studentHelp: HelpCategory[] = [
                 id: 'request-review',
                 question: 'How can I request an exam review?',
                 answer:
-                    'Open an exam whose results have been published and select Request review. Choose the questions you want reviewed and explain why you believe their classification should be reconsidered.',
+                    'Open an exam whose results have been published and select the Review tab. Choose the questions you want reassessed, provide a justification and submit your request.',
+            },
+            {
+                id: 'review-limit',
+                question: 'Can I submit multiple review requests?',
+                answer:
+                    'Only one review request can be submitted per exam. Select all the questions you want reassessed before submitting your request.',
             },
             {
                 id: 'track-review',
                 question: 'How can I track my review request?',
                 answer:
-                    'Open the relevant exam. The Exam review section displays the submitted request and its current status: Pending, In review or Resolved.',
+                    'Open the Review tab of the relevant exam. The progress indicator shows whether your request has been submitted, is being reviewed or has been completed.',
             },
             {
                 id: 'grade-change',
                 question: 'Does requesting a review automatically change my grade?',
                 answer:
-                    'No. Your classification remains unchanged until the review is completed. The reassessment may maintain, increase or decrease the original score.',
+                    'No. Your classification remains unchanged until the review is completed. A review may maintain, increase or decrease the original score.',
             },
             {
                 id: 'review-result',
                 question: 'Where can I find the outcome of my review?',
                 answer:
-                    'After the review is completed, the Exam review section displays the original and revised classifications, the score difference and the review justifications.',
+                    'Once your review is completed, open the Review tab to compare the original and revised classifications, inspect the score difference and read the teacher’s justifications.',
             },
         ],
     },
