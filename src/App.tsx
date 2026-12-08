@@ -1,7 +1,9 @@
-import { Navigate, Route, Outlet, RouterProvider, createBrowserRouter, createRoutesFromElements } from 'react-router-dom';
+import { Route, Outlet, RouterProvider, createBrowserRouter, createRoutesFromElements } from 'react-router-dom';
 import AuthProvider from './context/AuthProvider';
 import ExamProvider from './context/ExamProvider';
 import ConfirmProvider from './context/ConfirmProvider';
+
+import Home from './pages/public/Home';
 
 import Login from './pages/auth/Login';
 import Logout from './pages/auth/Logout';
@@ -47,20 +49,39 @@ const router = createBrowserRouter(
             element={<AppProviders />}
             errorElement={<RouteError />}
         >
-            {/* Default route */}
+            {/* Public homepage */}
 
             <Route
                 path="/"
-                element={<Navigate to="/login" replace />}
+                element={<Home />}
             />
 
             {/* Authentication */}
 
-            <Route path="/login" element={<Login />} />
-            <Route path="/logout" element={<Logout />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/verify-code" element={<VerifyCode />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route
+                path="/login"
+                element={<Login />}
+            />
+
+            <Route
+                path="/logout"
+                element={<Logout />}
+            />
+
+            <Route
+                path="/forgot-password"
+                element={<ForgotPassword />}
+            />
+
+            <Route
+                path="/verify-code"
+                element={<VerifyCode />}
+            />
+
+            <Route
+                path="/reset-password"
+                element={<ResetPassword />}
+            />
 
             {/* Teacher portal */}
 

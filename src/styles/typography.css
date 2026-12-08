@@ -1,9 +1,11 @@
 :root {
     /* Font families */
+
     --font-family: 'Inter', Arial, sans-serif;
-    --font-family-heading: 'Libre Baskerville', Georgia, serif;
+    --font-family-heading: 'Inter', Arial, sans-serif;
 
     /* Font sizes */
+
     --font-size-xs: 0.75rem;
     --font-size-sm: 0.875rem;
     --font-size-base: 1rem;
@@ -14,12 +16,14 @@
     --font-size-4xl: 2.25rem;
 
     /* Font weights */
+
     --font-weight-regular: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
     --font-weight-bold: 700;
 
     /* Line heights */
+
     --line-height-tight: 1.25;
     --line-height-normal: 1.5;
     --line-height-relaxed: 1.75;

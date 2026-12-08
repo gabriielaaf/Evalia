@@ -1,41 +1,51 @@
 :root {
     /* Brand */
-    --color-brand: #102c40;
-    --color-primary: #102c40;
-    --color-primary-hover: #1d415a;
-    --color-primary-light: #e9eff3;
-    --color-accent: #8799a6;
+
+    --color-brand: #0b3152;
+    --color-primary: #0b3152;
+    --color-primary-hover: #17496e;
+    --color-primary-light: #edf3f8;
+    --color-accent: #936700;
+    --color-highlight: #f5ae16;
 
     /* Backgrounds */
-    --color-background: #f7f4ef;
-    --color-surface: #fcfaf7;
+
+    --color-background: #f5f7fa;
+    --color-surface: #ffffff;
 
     /* Text */
-    --color-text-primary: #102c40;
-    --color-text-secondary: #52616f;
+
+    --color-text-primary: #172f45;
+    --color-text-secondary: #526476;
     --color-text-inverse: #ffffff;
 
     /* Borders */
-    --color-border: #d7d4ce;
-    --color-border-strong: #87919a;
+
+    --color-border: #d7dfe7;
+    --color-border-strong: #8797a7;
 
     /* Success */
-    --color-success: #15803d;
-    --color-success-light: #f0fdf4;
+
+    --color-success: #166534;
+    --color-success-light: #edf7f0;
 
     /* Warning */
+
     --color-warning: #92400e;
-    --color-warning-light: #fffbeb;
+    --color-warning-light: #fff8e6;
 
     /* Error */
+
     --color-error: #b91c1c;
     --color-error-light: #fef2f2;
 
     /* Information */
-    --color-info: #1d4ed8;
-    --color-info-light: #eff6ff;
+
+    --color-info: #17528a;
+    --color-info-light: #edf5fc;
 
     /* Neutral */
-    --color-neutral: #475569;
-    --color-neutral-light: #eeece8;
+
+    --color-neutral: #526476;
+    --color-neutral-light: #edf1f5;
 }

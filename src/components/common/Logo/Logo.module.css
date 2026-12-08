@@ -12,9 +12,9 @@
 }
 
 .name {
-    font-family: var(--font-family-heading);
+    font-family: var(--font-family);
     font-weight: var(--font-weight-bold);
-    letter-spacing: -0.06em;
+    letter-spacing: -0.045em;
     line-height: 1.2;
 }
 
@@ -26,36 +26,40 @@
     color: var(--color-text-inverse);
 }
 
-.light .icon {
-    filter: brightness(0) invert(1);
-}
+/* Small */
 
 .small .icon {
-    width: 24px;
-    height: 24px;
+    width: 23px;
+    height: 28px;
 }
 
 .small .name {
     font-size: 1.125rem;
 }
 
+/* Medium */
+
 .medium .icon {
     width: 34px;
-    height: 34px;
+    height: 40px;
 }
 
 .medium .name {
     font-size: 1.75rem;
 }
 
+/* Large */
+
 .large .icon {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 54px;
 }
 
 .large .name {
     font-size: 2.5rem;
 }
+
+/* Existing utility styles */
 
 .backLink {
     display: inline-flex;
