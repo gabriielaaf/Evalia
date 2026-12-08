@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+
 import {
     Check,
     ArrowLeft,
@@ -23,6 +24,12 @@ import {
     getCorrectionStatus,
     getCorrectionStatusLabel,
 } from '../../utils/correctionDrafts';
+
+import {
+    getAutomaticJustification,
+    getManualJustification,
+    buildCorrectionJustification,
+} from '../../utils/correctionJustification';
 
 import {
     getCorrectionPath,
@@ -77,7 +84,10 @@ function CorrectionWorkspace({
 }: CorrectionWorkspaceProps) {
     const { submitCorrection } = useExams();
     const { confirm } = useConfirm();
+
     const navigate = useNavigate();
+
+    const allowNavigationRef = useRef(false);
 
     const readOnly = exam.resultsPublished;
 
@@ -105,8 +115,14 @@ function CorrectionWorkspace({
 
     const [feedback, setFeedback] = useState(
         initialDraft?.feedback ??
-        answer.correction?.feedback ??
-        ''
+        (
+            readOnly
+                ? answer.correction?.feedback ?? ''
+                : getManualJustification(
+                    question,
+                    answer.correction
+                )
+        )
     );
 
     const [draftSavedAt, setDraftSavedAt] = useState<string | null>(
@@ -114,9 +130,7 @@ function CorrectionWorkspace({
     );
 
     const [draftError, setDraftError] = useState(false);
-    const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
-    const [nextPath, setNextPath] = useState<string | null>(null);
 
     const questionNumber = exam.questions.indexOf(question) + 1;
 
@@ -171,17 +185,40 @@ function CorrectionWorkspace({
 
     const totalScore = awardedPoints - deductionPoints;
 
+    const automaticJustification = getAutomaticJustification(
+        question,
+        selectedCriteria
+    );
+
+    const finalFeedback = buildCorrectionJustification(
+        question,
+        selectedCriteria,
+        feedback
+    );
+
+    const justificationRequired =
+        validDeductions &&
+        totalScore < question.maxScore;
+
+    const manualJustificationRequired =
+        !readOnly &&
+        (
+            deductionPoints > 0 ||
+            (
+                justificationRequired &&
+                !automaticJustification
+            )
+        );
+
     const currentStatus = getCorrectionStatus(
         exam,
         question,
         answer
     );
 
-    useEffect(() => {
-        if (nextPath && !draftError) {
-            navigate(nextPath);
-        }
-    }, [nextPath, draftError, navigate]);
+    const hasDraft =
+        !readOnly &&
+        (draftSavedAt !== null || draftError);
 
     function persistDraft(
         criteria: number[],
@@ -192,7 +229,6 @@ function CorrectionWorkspace({
 
         const savedAt = new Date().toISOString();
 
-        setSuccess('');
         setError('');
 
         try {
@@ -293,32 +329,46 @@ function CorrectionWorkspace({
         );
     }
 
-    async function handleSubmit(advance = false) {
+    async function handleSubmit() {
         if (readOnly) return;
 
-        setSuccess('');
         setError('');
 
         if (!validDeductions) {
             setError(
-                `Deductions must be between 0 and ${awardedPoints} points. ` +
-                `The final score cannot exceed ${question.maxScore} points.`
+                'Enter valid deductions without exceeding the maximum score.'
             );
 
             return;
         }
 
-        if (deductionPoints > 0 && !feedback.trim()) {
+        if (
+            manualJustificationRequired &&
+            !feedback.trim()
+        ) {
             setError(
-                'Please provide a justification for the deducted points.'
+                deductionPoints > 0
+                    ? 'Please explain the additional point deductions.'
+                    : 'A justification is required for this classification.'
+            );
+
+            document.getElementById('feedback')?.focus();
+
+            return;
+        }
+
+        if (
+            justificationRequired &&
+            !finalFeedback.trim()
+        ) {
+            setError(
+                'A justification is required when the maximum score is not awarded.'
             );
 
             return;
         }
 
-        const next = advance
-            ? nextUnfinished?.answer
-            : undefined;
+        const next = nextUnfinished?.answer;
 
         const confirmed = await confirm({
             title: answer.correction
@@ -329,18 +379,20 @@ function CorrectionWorkspace({
                 `Candidate ${answer.candidateCode}\n\n` +
                 `Points awarded: ${awardedPoints} pts\n` +
                 `Deductions: ${deductionPoints} pts\n` +
-                `Final score: ${totalScore} / ${question.maxScore} pts` +
-                (next
-                    ? `\n\nContinue to candidate ${next.candidateCode} after submission.`
-                    : ''),
+                `Final score: ${totalScore} / ${question.maxScore} pts\n\n` +
+                (
+                    finalFeedback
+                        ? `Grading justification:\n${finalFeedback}\n\n`
+                        : ''
+                ) +
+                (
+                    next
+                        ? `You will continue to candidate ${next.candidateCode}.`
+                        : 'You will return to the candidate list.'
+                ),
 
-            confirmLabel: next
-                ? 'Submit & next'
-                : answer.correction
-                    ? 'Update correction'
-                    : 'Submit correction',
-
-            cancelLabel: 'Continue editing',
+            confirmLabel: 'Confirm submission',
+            cancelLabel: 'Continue marking',
         });
 
         if (!confirmed) return;
@@ -374,17 +426,28 @@ function CorrectionWorkspace({
 
         setDraftSavedAt(null);
         setDraftError(false);
-        setSuccess('Correction successfully submitted.');
 
-        if (next) {
-            setNextPath(
-                getCorrectionPath(
-                    exam.id,
-                    question.id,
-                    next.studentId
-                )
-            );
-        }
+        // A successful submission must not trigger the leave warning.
+
+        allowNavigationRef.current = true;
+
+        const destination = next
+            ? getCorrectionPath(
+                exam.id,
+                question.id,
+                next.studentId
+            )
+            : workspacePath;
+
+        navigate(destination, {
+            replace: true,
+
+            state: {
+                correctionMessage:
+                    `Correction for candidate ${answer.candidateCode} ` +
+                    `successfully submitted (${totalScore}/${question.maxScore} pts).`,
+            },
+        });
     }
 
     function formatTime(date: string): string {
@@ -398,8 +461,25 @@ function CorrectionWorkspace({
     return (
         <div className={styles.page}>
             <UnsavedChangesGuard
-                when={!readOnly && draftError}
-                message="Your latest correction changes could not be saved. If you leave this page, those changes may be lost."
+                when={hasDraft}
+                allowNavigationRef={allowNavigationRef}
+                title={
+                    draftError
+                        ? 'Leave without saving?'
+                        : 'Leave this correction?'
+                }
+                message={
+                    draftError
+                        ? 'Your latest changes could not be saved. If you leave, those changes may be lost.'
+                        : 'Your changes have been automatically saved as a draft. You can resume this correction later. Do you want to leave?'
+                }
+                confirmLabel={
+                    draftError
+                        ? 'Leave without saving'
+                        : 'Leave correction'
+                }
+                cancelLabel="Continue marking"
+                variant={draftError ? 'danger' : 'primary'}
             />
 
             <Breadcrumbs
@@ -422,8 +502,6 @@ function CorrectionWorkspace({
                 ]}
             />
 
-            {/* Page heading */}
-
             <header className={styles.heading}>
                 <div>
                     <p className={styles.metadata}>
@@ -433,20 +511,15 @@ function CorrectionWorkspace({
                     <h1>{exam.subject}</h1>
                 </div>
 
-                <Link
-                    to={workspacePath}
-                    className={styles.backLink}
+                <Button
+                    variant="outline"
+                    onClick={() => navigate(workspacePath)}
                 >
-                    <ArrowLeft
-                        size={17}
-                        aria-hidden="true"
-                    />
+                    <ArrowLeft size={17} aria-hidden="true" />
 
-                    Back to exam
-                </Link>
+                    Back to candidates
+                </Button>
             </header>
-
-            {/* Workspace navigation */}
 
             <div className={styles.toolbar}>
                 <div className={styles.questionSelector}>
@@ -464,10 +537,7 @@ function CorrectionWorkspace({
                         }
                     >
                         {exam.questions.map((item, index) => (
-                            <option
-                                key={item.id}
-                                value={item.id}
-                            >
+                            <option key={item.id} value={item.id}>
                                 {index + 1}. {item.title}
                             </option>
                         ))}
@@ -489,17 +559,11 @@ function CorrectionWorkspace({
                             aria-label="Previous candidate"
                             title="Previous candidate"
                         >
-                            <ChevronLeft
-                                size={20}
-                                aria-hidden="true"
-                            />
+                            <ChevronLeft size={20} aria-hidden="true" />
                         </Link>
                     ) : (
                         <span className={styles.disabledNavigation}>
-                            <ChevronLeft
-                                size={20}
-                                aria-hidden="true"
-                            />
+                            <ChevronLeft size={20} aria-hidden="true" />
                         </span>
                     )}
 
@@ -519,17 +583,11 @@ function CorrectionWorkspace({
                             aria-label="Next candidate"
                             title="Next candidate"
                         >
-                            <ChevronRight
-                                size={20}
-                                aria-hidden="true"
-                            />
+                            <ChevronRight size={20} aria-hidden="true" />
                         </Link>
                     ) : (
                         <span className={styles.disabledNavigation}>
-                            <ChevronRight
-                                size={20}
-                                aria-hidden="true"
-                            />
+                            <ChevronRight size={20} aria-hidden="true" />
                         </span>
                     )}
                 </nav>
@@ -542,12 +600,7 @@ function CorrectionWorkspace({
                 </Alert>
             )}
 
-            {/* Three-column workspace */}
-
             <div className={styles.workspace}>
-
-                {/* Candidate sidebar */}
-
                 <aside className={styles.sidebar}>
                     <div className={styles.sidebarHeading}>
                         <h2>Candidates</h2>
@@ -583,6 +636,11 @@ function CorrectionWorkspace({
                                     aria-current={
                                         active ? 'page' : undefined
                                     }
+                                    onClick={event => {
+                                        if (active) {
+                                            event.preventDefault();
+                                        }
+                                    }}
                                 >
                                     <span className={styles.candidateIdentity}>
                                         <strong>
@@ -621,8 +679,6 @@ function CorrectionWorkspace({
                     </nav>
                 </aside>
 
-                {/* Question and student answer */}
-
                 <div className={styles.document}>
                     <header className={styles.documentHeader}>
                         <div>
@@ -659,8 +715,6 @@ function CorrectionWorkspace({
                     </section>
                 </div>
 
-                {/* Marking tools */}
-
                 <aside className={styles.markingPanel}>
                     <div className={styles.panelHeading}>
                         <h2>Marking</h2>
@@ -677,8 +731,6 @@ function CorrectionWorkspace({
                                 : getCorrectionStatusLabel(currentStatus)}
                         </Badge>
                     </div>
-
-                    {/* Marking criteria */}
 
                     <section className={styles.criteriaSection}>
                         <h3>Marking criteria</h3>
@@ -721,17 +773,12 @@ function CorrectionWorkspace({
                         </fieldset>
                     </section>
 
-                    {/* Grading summary */}
-
                     <section className={styles.gradingSection}>
                         <h3>Grading summary</h3>
 
                         <div className={styles.gradingRow}>
                             <span>Points awarded</span>
-
-                            <strong>
-                                {awardedPoints} pts
-                            </strong>
+                            <strong>{awardedPoints} pts</strong>
                         </div>
 
                         <div className={styles.gradingRow}>
@@ -797,13 +844,11 @@ function CorrectionWorkspace({
                         </div>
                     </section>
 
-                    {/* Grading justification */}
-
                     <section className={styles.feedbackSection}>
                         <label htmlFor="feedback">
                             Grading justification
 
-                            {!readOnly && deductionPoints > 0 && (
+                            {!readOnly && justificationRequired && (
                                 <span className={styles.required}>
                                     {' '}*
                                 </span>
@@ -812,16 +857,19 @@ function CorrectionWorkspace({
 
                         <textarea
                             id="feedback"
-                            rows={5}
+                            rows={6}
                             value={feedback}
                             readOnly={readOnly}
-                            required={!readOnly && deductionPoints > 0}
-                            placeholder="Explain the awarded score..."
+                            required={manualJustificationRequired}
                             aria-describedby="feedback-hint"
+                            placeholder={
+                                readOnly
+                                    ? 'No additional feedback.'
+                                    : automaticJustification ||
+                                      'Explain the awarded score...'
+                            }
                             onChange={event =>
-                                handleFeedbackChange(
-                                    event.target.value
-                                )
+                                handleFeedbackChange(event.target.value)
                             }
                         />
 
@@ -832,26 +880,36 @@ function CorrectionWorkspace({
                             {readOnly
                                 ? 'Feedback available to the student.'
                                 : deductionPoints > 0
-                                    ? 'A justification is required for deductions.'
-                                    : 'Provide feedback on the awarded score.'}
+                                    ? 'Explain the additional point deductions. Unselected criteria are justified automatically.'
+                                    : automaticJustification
+                                        ? 'The unselected criteria will be included automatically in the justification. You may add further information.'
+                                        : justificationRequired
+                                            ? 'A justification is required because the maximum score was not awarded.'
+                                            : 'Additional feedback is optional when the full score is awarded.'}
                         </p>
+
+                        {!readOnly &&
+                            automaticJustification &&
+                            feedback.trim() && (
+                                <div
+                                    className={styles.description}
+                                    style={{ whiteSpace: 'pre-wrap' }}
+                                >
+                                    <strong>
+                                        Automatically included:
+                                    </strong>
+
+                                    {'\n'}
+                                    {automaticJustification}
+                                </div>
+                            )}
                     </section>
                 </aside>
             </div>
 
-            {success && (
-                <Alert variant="success">
-                    {success}
-                </Alert>
-            )}
-
             {error && (
-                <Alert variant="error">
-                    {error}
-                </Alert>
+                <Alert variant="error">{error}</Alert>
             )}
-
-            {/* Automatic save status and submission actions */}
 
             {!readOnly && (
                 <div className={styles.actionBar}>
@@ -861,38 +919,25 @@ function CorrectionWorkspace({
                     >
                         {draftError ? (
                             <span className={styles.saveError}>
-                                <CircleAlert
-                                    size={17}
-                                    aria-hidden="true"
-                                />
-
+                                <CircleAlert size={17} aria-hidden="true" />
                                 Draft could not be saved
                             </span>
                         ) : draftSavedAt ? (
                             <span className={styles.saved}>
-                                <CircleCheck
-                                    size={17}
-                                    aria-hidden="true"
-                                />
+                                <CircleCheck size={17} aria-hidden="true" />
 
                                 Automatically saved at{' '}
                                 {formatTime(draftSavedAt)}
                             </span>
                         ) : answer.correction ? (
                             <span className={styles.saved}>
-                                <CircleCheck
-                                    size={17}
-                                    aria-hidden="true"
-                                />
+                                <CircleCheck size={17} aria-hidden="true" />
 
                                 Correction submitted
                             </span>
                         ) : (
                             <span>
-                                <Save
-                                    size={17}
-                                    aria-hidden="true"
-                                />
+                                <Save size={17} aria-hidden="true" />
 
                                 Changes are saved automatically
                             </span>
@@ -901,37 +946,25 @@ function CorrectionWorkspace({
 
                     <div className={styles.actions}>
                         <Button
-                            variant={
-                                nextUnfinished
-                                    ? 'outline'
-                                    : 'primary'
-                            }
                             disabled={!validDeductions}
-                            onClick={() => handleSubmit()}
+                            onClick={handleSubmit}
                         >
-                            <Check
-                                size={17}
-                                aria-hidden="true"
-                            />
-
                             {answer.correction
                                 ? 'Update correction'
                                 : 'Submit correction'}
-                        </Button>
 
-                        {nextUnfinished && (
-                            <Button
-                                disabled={!validDeductions}
-                                onClick={() => handleSubmit(true)}
-                            >
-                                Submit &amp; next
-
+                            {nextUnfinished ? (
                                 <ArrowRight
                                     size={18}
                                     aria-hidden="true"
                                 />
-                            </Button>
-                        )}
+                            ) : (
+                                <Check
+                                    size={18}
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </Button>
                     </div>
                 </div>
             )}
@@ -970,10 +1003,7 @@ function Correction() {
                         to="/teacher/exams"
                         className={styles.backLink}
                     >
-                        <ArrowLeft
-                            size={17}
-                            aria-hidden="true"
-                        />
+                        <ArrowLeft size={17} aria-hidden="true" />
 
                         Back to my exams
                     </Link>

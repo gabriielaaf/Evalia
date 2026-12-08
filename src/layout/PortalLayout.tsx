@@ -1,18 +1,36 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+
 import { useAuth } from '../hooks/useAuth';
 import { usePageAccessibility } from '../hooks/usePageAccessibility';
+
 import { getDashboardPath } from '../utils/auth';
+
 import Logo from '../components/common/Logo/Logo';
 import LogoutButton from '../components/common/LogoutButton';
+import Alert from '../components/common/Alert/Alert';
+
 import styles from './PortalLayout.module.css';
 
 function PortalLayout() {
     const { user } = useAuth();
+
     const mainRef = usePageAccessibility();
+    const location = useLocation();
+
+    const [dismissedMessageKey, setDismissedMessageKey] =
+        useState<string | null>(null);
 
     if (!user) return null;
 
     const dashboardPath = getDashboardPath(user.role);
+
+    const correctionMessage =
+        user.role === 'teacher' &&
+        dismissedMessageKey !== location.key &&
+        typeof location.state?.correctionMessage === 'string'
+            ? location.state.correctionMessage
+            : null;
 
     return (
         <div className={styles.page}>
@@ -129,6 +147,19 @@ function PortalLayout() {
                 tabIndex={-1}
                 className={styles.main}
             >
+                {correctionMessage && (
+                    <div style={{ marginBottom: 24 }}>
+                        <Alert
+                            variant="success"
+                            onClose={() =>
+                                setDismissedMessageKey(location.key)
+                            }
+                        >
+                            {correctionMessage}
+                        </Alert>
+                    </div>
+                )}
+
                 <Outlet />
             </main>
 

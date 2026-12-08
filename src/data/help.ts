@@ -30,7 +30,7 @@ export const commonHelp: HelpCategory = {
             id: 'sign-out',
             question: 'How can I sign out?',
             answer:
-                'Select Sign out in the navigation bar. If you have unsaved changes, the platform will ask you to confirm before leaving.',
+                'Select Sign out in the navigation bar. If you have unfinished work, the platform may ask you to confirm before leaving.',
         },
     ],
 };
@@ -44,7 +44,7 @@ export const teacherHelp: HelpCategory[] = [
                 id: 'start-correction',
                 question: 'How do I start correcting an exam?',
                 answer:
-                    'Open My exams and select Start marking or Continue marking to access an answer that requires correction. You can also select View exam and open the Marking tab to choose a specific question and candidate.',
+                    'Open My exams and select Start marking or Continue marking. You can also select View exam and open the Marking tab to choose a specific question and candidate.',
             },
             {
                 id: 'change-question',
@@ -62,13 +62,25 @@ export const teacherHelp: HelpCategory[] = [
                 id: 'score',
                 question: 'How is the classification calculated?',
                 answer:
-                    'The score is calculated by adding the points associated with the selected marking criteria and subtracting any point deductions.',
+                    'The score is calculated by adding the points associated with the selected marking criteria and subtracting any additional point deductions.',
+            },
+            {
+                id: 'justification',
+                question: 'When is a grading justification required?',
+                answer:
+                    'A justification is required whenever the maximum score is not awarded. The platform automatically includes criteria that were not selected. You may provide additional information in the justification field.',
+            },
+            {
+                id: 'automatic-justification',
+                question: 'How does the automatic justification work?',
+                answer:
+                    'The justification field suggests feedback based on the unselected criteria. These criteria and their associated points are automatically included in the submitted correction.',
             },
             {
                 id: 'deductions',
                 question: 'How do I apply point deductions?',
                 answer:
-                    'Enter the points to deduct in the grading summary. You must provide a justification whenever deductions are applied.',
+                    'Enter the points to deduct in the grading summary. Additional point deductions require a manual explanation, even when automatic feedback is available.',
             },
             {
                 id: 'autosave',
@@ -77,16 +89,28 @@ export const teacherHelp: HelpCategory[] = [
                     'Yes. Changes to criteria, deductions and feedback are automatically saved as drafts in your browser. The save indicator confirms whether the latest changes have been stored.',
             },
             {
+                id: 'leave-correction',
+                question: 'Can I leave an unfinished correction?',
+                answer:
+                    'Yes. Your changes are automatically saved as a draft. When leaving an unfinished correction, the platform asks you to confirm that you want to leave. If automatic saving fails, a warning explains that your latest changes may be lost.',
+            },
+            {
+                id: 'back',
+                question: 'How can I return to the candidate list?',
+                answer:
+                    'Select Back to candidates at the top of the correction workspace.',
+            },
+            {
                 id: 'draft',
                 question: 'What is the difference between a draft and a submitted correction?',
                 answer:
                     'A draft contains work that has not been submitted. Submitting a correction finalises the current classification. Unsubmitted drafts must be resolved before exam results can be published.',
             },
             {
-                id: 'submit-next',
-                question: 'What does Submit & next do?',
+                id: 'submit-correction',
+                question: 'What happens after I submit a correction?',
                 answer:
-                    'It submits the current correction and opens the next candidate with an unfinished correction for the same question. You do not need to return to the candidate list.',
+                    'After confirming the submission, the platform automatically opens the next candidate with an unfinished correction for the same question. If no unfinished corrections remain, you return to the candidate list. A success message confirms the submission.',
             },
             {
                 id: 'update-correction',
@@ -123,6 +147,12 @@ export const teacherHelp: HelpCategory[] = [
                 question: 'Where can I find student review requests?',
                 answer:
                     'Open Review requests in the main navigation. You can search for requests and filter them by their current status.',
+            },
+            {
+                id: 'student-modifications',
+                question: 'Can students modify their review requests?',
+                answer:
+                    'Students can edit or cancel their requests while they are pending. Once you select Start review, the request can no longer be modified by the student.',
             },
             {
                 id: 'resolve-review',
@@ -167,7 +197,7 @@ export const studentHelp: HelpCategory[] = [
                 id: 'feedback',
                 question: 'How can I understand my classification?',
                 answer:
-                    'Open a published exam and select the Answers tab. Choose a question to consult your submitted answer, marking criteria, awarded points, deductions and teacher feedback.',
+                    'Open a published exam and select the Answers tab. Choose a question to consult your submitted answer, marking criteria, awarded points, deductions and grading justification.',
             },
             {
                 id: 'final-score',
@@ -185,13 +215,31 @@ export const studentHelp: HelpCategory[] = [
                 id: 'request-review',
                 question: 'How can I request an exam review?',
                 answer:
-                    'Open an exam whose results have been published and select the Review tab. Choose the questions you want reassessed, provide a justification and submit your request.',
+                    'Open an exam whose results have been published and select the Review tab. Choose the questions you want reassessed, provide a justification, select Submit review request and confirm the submission.',
+            },
+            {
+                id: 'edit-review',
+                question: 'Can I edit my review request?',
+                answer:
+                    'Yes. While your request is pending, select Edit request to modify the selected questions or your justification. Select Save changes and confirm the update.',
+            },
+            {
+                id: 'cancel-review',
+                question: 'Can I cancel my review request?',
+                answer:
+                    'Yes. While your request is pending, select Cancel request and confirm the cancellation. You may submit a new request afterwards.',
+            },
+            {
+                id: 'locked-review',
+                question: 'Why can I no longer edit or cancel my request?',
+                answer:
+                    'Once the teacher starts reviewing your request, it can no longer be edited or cancelled. You can continue tracking its progress in the Review tab.',
             },
             {
                 id: 'review-limit',
                 question: 'Can I submit multiple review requests?',
                 answer:
-                    'Only one review request can be submitted per exam. Select all the questions you want reassessed before submitting your request.',
+                    'Only one review request can be active per exam. You can replace a pending request by cancelling it and submitting a new one. Once a review has started, no additional request can be submitted for that exam.',
             },
             {
                 id: 'track-review',

@@ -1,15 +1,23 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowRight, Check, Clock } from 'lucide-react';
+
+import {
+    ArrowRight,
+    ArrowLeft,
+    Check,
+    Clock,
+    Pencil,
+    X,
+} from 'lucide-react';
 
 import type { Exam } from '../../types/exam';
 import type { User } from '../../types/user';
 import type { ReviewRequest } from '../../types/review';
 
-import { useConfirm } from '../../hooks/useConfirm';
-
 import {
     createReviewRequest,
+    updateReviewRequest,
+    cancelReviewRequest,
     getStudentReview,
     getReviewStatusLabel,
     getReviewSnapshot,
@@ -19,6 +27,7 @@ import {
 import Button from '../../components/common/Button/Button';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
+import ConfirmModal from '../../components/common/ConfirmModal/ConfirmModal';
 import UnsavedChangesGuard from '../../components/common/UnsavedChangesGuard';
 import ReviewComparison from '../../components/common/ReviewComparison/ReviewComparison';
 
@@ -93,7 +102,9 @@ function ReviewProgress({
                             complete ? styles.completed : '',
                             current ? styles.current : '',
                         ].join(' ')}
-                        aria-current={current ? 'step' : undefined}
+                        aria-current={
+                            current ? 'step' : undefined
+                        }
                     >
                         <span
                             className={styles.stepMarker}
@@ -199,7 +210,9 @@ function ReviewOutcome({
         >
             <header className={styles.panelHeading}>
                 <div>
-                    <h2 id="outcome-title">Review outcome</h2>
+                    <h2 id="outcome-title">
+                        Review outcome
+                    </h2>
 
                     <p>
                         {totalChange === 0
@@ -240,7 +253,11 @@ function ReviewOutcome({
                     </div>
                 </div>
 
-                <div className={`${styles.scoreItem} ${styles.changeItem}`}>
+                <div
+                    className={
+                        `${styles.scoreItem} ${styles.changeItem}`
+                    }
+                >
                     <span>Total score change</span>
 
                     <strong className={changeClass}>
@@ -287,9 +304,13 @@ function ReviewOutcome({
                                     }
                                 >
                                     <span className={styles.questionIdentity}>
-                                        <strong>Question {number}</strong>
+                                        <strong>
+                                            Question {number}
+                                        </strong>
 
-                                        <small>{question.title}</small>
+                                        <small>
+                                            {question.title}
+                                        </small>
                                     </span>
 
                                     <span
@@ -328,7 +349,10 @@ function ReviewOutcome({
 
             {review.response && (
                 <div className={styles.response}>
-                    <h3>Additional comments from the teacher</h3>
+                    <h3>
+                        Additional comments from the teacher
+                    </h3>
+
                     <p>{review.response}</p>
                 </div>
             )}
@@ -336,53 +360,67 @@ function ReviewOutcome({
     );
 }
 
-function ExamReview({ exam, user }: ExamReviewProps) {
-    const { confirm } = useConfirm();
+interface ReviewFormProps {
+    exam: Exam;
+    user: User;
+    initialReview?: ReviewRequest;
+    onComplete: (message: string) => void;
+    onCancelEdit: () => void;
+}
 
-    useSyncExternalStore(
-        subscribeToReviews,
-        getReviewSnapshot,
-        () => null
-    );
+function ReviewForm({
+    exam,
+    user,
+    initialReview,
+    onComplete,
+    onCancelEdit,
+}: ReviewFormProps) {
+    const editing = Boolean(initialReview);
 
     const [selectedQuestions, setSelectedQuestions] =
-        useState<number[]>([]);
-
-    const [justification, setJustification] = useState('');
-    const [error, setError] = useState('');
-
-    if (!exam.resultsPublished || user.role !== 'student') {
-        return null;
-    }
-
-    let review: ReviewRequest | null;
-
-    try {
-        review = getStudentReview(exam.id, user.id);
-    } catch {
-        return (
-            <Alert variant="error">
-                Unable to load your review request.
-                Please refresh the page.
-            </Alert>
+        useState<number[]>(
+            initialReview?.questionIds ?? []
         );
-    }
 
-    const availableQuestions = exam.questions.filter(question =>
-        question.answers.some(answer =>
-            answer.studentId === user.id &&
-            answer.correction !== null
-        )
+    const [justification, setJustification] = useState(
+        initialReview?.justification ?? ''
     );
 
+    const [error, setError] = useState('');
+
+    const [confirmation, setConfirmation] = useState<
+        'submit' | 'discard' | null
+    >(null);
+
+    const availableQuestions = exam.questions.filter(
+        question =>
+            question.answers.some(answer =>
+                answer.studentId === user.id &&
+                answer.correction !== null
+            )
+    );
+
+    const originalQuestions =
+        initialReview?.questionIds ?? [];
+
+    const questionsChanged =
+        selectedQuestions.length !== originalQuestions.length ||
+        selectedQuestions.some(
+            id => !originalQuestions.includes(id)
+        );
+
     const hasUnsavedChanges =
-        selectedQuestions.length > 0 ||
-        justification.length > 0;
+        questionsChanged ||
+        justification !== (initialReview?.justification ?? '');
 
     const canSubmit =
         selectedQuestions.length > 0 &&
+        selectedQuestions.every(id =>
+            availableQuestions.some(question => question.id === id)
+        ) &&
         justification.trim().length > 0 &&
-        justification.length <= 2000;
+        justification.length <= 2000 &&
+        (!editing || hasUnsavedChanges);
 
     function toggleQuestion(questionId: number) {
         setSelectedQuestions(previous =>
@@ -394,142 +432,68 @@ function ExamReview({ exam, user }: ExamReviewProps) {
         setError('');
     }
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    function handleSubmit(
+        event: FormEvent<HTMLFormElement>
+    ) {
         event.preventDefault();
 
         setError('');
 
         if (!canSubmit) {
             setError(
-                'Select at least one question and provide a justification.'
+                'Select at least one valid question and provide a justification.'
             );
 
             return;
         }
 
-        const confirmed = await confirm({
-            title: 'Submit review request?',
-            message:
-                `You are requesting a review of ${selectedQuestions.length} ` +
-                `${selectedQuestions.length === 1 ? 'question' : 'questions'}.\n\n` +
-                'Only one review request can be submitted for this exam. ' +
-                'Make sure your selection and justification are correct.',
-            confirmLabel: 'Submit request',
-            cancelLabel: 'Continue editing',
-        });
+        // No request is created or modified at this point.
+        // The confirmation modal must be accepted first.
 
-        if (!confirmed) return;
+        setConfirmation('submit');
+    }
+
+    function handleConfirmSubmit() {
+        setConfirmation(null);
 
         try {
-            createReviewRequest(
-                exam,
-                user,
-                selectedQuestions,
-                justification
-            );
+            if (initialReview) {
+                updateReviewRequest(
+                    initialReview.id,
+                    exam,
+                    user,
+                    selectedQuestions,
+                    justification
+                );
+            } else {
+                createReviewRequest(
+                    exam,
+                    user,
+                    selectedQuestions,
+                    justification
+                );
+            }
 
-            setSelectedQuestions([]);
-            setJustification('');
-            setError('');
+            onComplete(
+                editing
+                    ? 'Your review request has been successfully updated.'
+                    : 'Your review request has been successfully submitted.'
+            );
         } catch (error) {
             setError(
                 error instanceof Error
                     ? error.message
-                    : 'Unable to submit your review request.'
+                    : 'Unable to save your review request.'
             );
         }
     }
 
-    if (review) {
-        return (
-            <section
-                className={styles.section}
-                aria-labelledby="review-title"
-            >
-                <header className={styles.heading}>
-                    <div>
-                        <h2 id="review-title">Your review request</h2>
-
-                        <p>
-                            Track the progress of your exam reassessment.
-                        </p>
-                    </div>
-
-                    <Badge variant={statusVariants[review.status]}>
-                        {getReviewStatusLabel(review.status)}
-                    </Badge>
-                </header>
-
-                <section className={styles.statusPanel}>
-                    <ReviewProgress status={review.status} />
-
-                    <div className={styles.statusMessage}>
-                        <p>{statusMessages[review.status]}</p>
-
-                        <span className={styles.date}>
-                            <Clock size={15} aria-hidden="true" />
-
-                            Submitted on {formatDate(review.submittedAt)}
-                        </span>
-                    </div>
-                </section>
-
-                {review.status === 'resolved' && (
-                    <ReviewOutcome
-                        key={review.id}
-                        exam={exam}
-                        user={user}
-                        review={review}
-                    />
-                )}
-
-                <section className={styles.requestDetails}>
-                    <h2>Request details</h2>
-
-                    <div className={styles.requestContent}>
-                        <div>
-                            <h3>Requested questions</h3>
-
-                            <div className={styles.requestedQuestions}>
-                                {review.questionIds.map(id => {
-                                    const question = exam.questions.find(
-                                        item => item.id === id
-                                    );
-
-                                    if (!question) return null;
-
-                                    return (
-                                        <div
-                                            key={id}
-                                            className={styles.requestedQuestion}
-                                        >
-                                            <Check
-                                                size={17}
-                                                aria-hidden="true"
-                                            />
-
-                                            <span>
-                                                Question {
-                                                    exam.questions.indexOf(question) + 1
-                                                } — {question.title}
-                                            </span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        <div>
-                            <h3>Your justification</h3>
-
-                            <p className={styles.justification}>
-                                {review.justification}
-                            </p>
-                        </div>
-                    </div>
-                </section>
-            </section>
-        );
+    function handleCancelEdit() {
+        if (hasUnsavedChanges) {
+            setConfirmation('discard');
+        } else {
+            onCancelEdit();
+        }
     }
 
     if (availableQuestions.length === 0) {
@@ -543,22 +507,38 @@ function ExamReview({ exam, user }: ExamReviewProps) {
     return (
         <section
             className={styles.section}
-            aria-labelledby="review-title"
+            aria-labelledby="review-form-title"
         >
             <UnsavedChangesGuard
                 when={hasUnsavedChanges}
-                message="Your review request has not been submitted. If you leave this page, your selected questions and justification will be lost."
+                message="Your review request contains unsaved changes. If you leave this page, your changes will be lost."
             />
 
             <header className={styles.heading}>
                 <div>
-                    <h2 id="review-title">Request an exam review</h2>
+                    <h2 id="review-form-title">
+                        {editing
+                            ? 'Edit review request'
+                            : 'Request an exam review'}
+                    </h2>
 
                     <p>
-                        Select the questions you would like to have
-                        reassessed and explain your request.
+                        {editing
+                            ? 'Update the selected questions or your justification.'
+                            : 'Select the questions you would like to have reassessed and explain your request.'}
                     </p>
                 </div>
+
+                {editing && (
+                    <Button
+                        variant="outline"
+                        onClick={handleCancelEdit}
+                    >
+                        <ArrowLeft size={17} aria-hidden="true" />
+
+                        Back to request
+                    </Button>
+                )}
             </header>
 
             <form
@@ -619,7 +599,9 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                                                 }
                                             </strong>
 
-                                            <small>{question.title}</small>
+                                            <small>
+                                                {question.title}
+                                            </small>
                                         </span>
 
                                         <strong className={styles.score}>
@@ -646,8 +628,8 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                         </div>
 
                         <p className={styles.description}>
-                            Refer to specific answers, marking criteria
-                            or point deductions.
+                            Refer to specific answers, marking
+                            criteria or point deductions.
                         </p>
 
                         <div className={styles.feedback}>
@@ -687,13 +669,15 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                 </div>
 
                 <Alert variant="info">
-                    Submitting a review request does not automatically
-                    change your classification. Only one request can
-                    be submitted per exam.
+                    {editing
+                        ? 'You can edit or cancel your request until the teacher starts reviewing it.'
+                        : 'Only one review request can be active per exam. You can edit or cancel your request while it is pending.'}
                 </Alert>
 
                 {error && (
-                    <Alert variant="error">{error}</Alert>
+                    <Alert variant="error">
+                        {error}
+                    </Alert>
                 )}
 
                 <div className={styles.actions}>
@@ -701,8 +685,12 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                         className={styles.selectionCount}
                         aria-live="polite"
                     >
-                        <strong>{selectedQuestions.length}</strong>
+                        <strong>
+                            {selectedQuestions.length}
+                        </strong>
+
                         {' '}
+
                         {selectedQuestions.length === 1
                             ? 'question selected'
                             : 'questions selected'}
@@ -712,7 +700,9 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                         type="submit"
                         disabled={!canSubmit}
                     >
-                        Submit review request
+                        {editing
+                            ? 'Save changes'
+                            : 'Submit review request'}
 
                         <ArrowRight
                             size={18}
@@ -721,7 +711,359 @@ function ExamReview({ exam, user }: ExamReviewProps) {
                     </Button>
                 </div>
             </form>
+
+            {confirmation === 'submit' && (
+                <ConfirmModal
+                    options={{
+                        title: editing
+                            ? 'Update review request?'
+                            : 'Submit review request?',
+
+                        message:
+                            `You have selected ${selectedQuestions.length} ` +
+                            `${selectedQuestions.length === 1 ? 'question' : 'questions'} for reassessment.\n\n` +
+                            (
+                                editing
+                                    ? 'Your existing request will be updated.'
+                                    : 'Your request will be submitted to the teacher.'
+                            ) +
+                            '\n\nYou can edit or cancel the request until the teacher starts reviewing it.',
+
+                        confirmLabel: editing
+                            ? 'Confirm changes'
+                            : 'Confirm submission',
+
+                        cancelLabel: 'Continue editing',
+                    }}
+                    onConfirm={handleConfirmSubmit}
+                    onCancel={() => setConfirmation(null)}
+                />
+            )}
+
+            {confirmation === 'discard' && (
+                <ConfirmModal
+                    options={{
+                        title: 'Discard changes?',
+                        message:
+                            'Your original review request will remain unchanged. Your current edits will be discarded.',
+                        confirmLabel: 'Discard changes',
+                        cancelLabel: 'Continue editing',
+                        variant: 'danger',
+                    }}
+                    onConfirm={() => {
+                        setConfirmation(null);
+                        onCancelEdit();
+                    }}
+                    onCancel={() =>
+                        setConfirmation(null)
+                    }
+                />
+            )}
         </section>
+    );
+}
+
+function ExamReview({ exam, user }: ExamReviewProps) {
+    useSyncExternalStore(
+        subscribeToReviews,
+        getReviewSnapshot,
+        () => null
+    );
+
+    const [editingReviewId, setEditingReviewId] =
+        useState<string | null>(null);
+
+    const [cancelReviewId, setCancelReviewId] =
+        useState<string | null>(null);
+
+    const [notice, setNotice] = useState('');
+    const [error, setError] = useState('');
+
+    if (
+        !exam.resultsPublished ||
+        user.role !== 'student'
+    ) {
+        return null;
+    }
+
+    let review: ReviewRequest | null;
+
+    try {
+        review = getStudentReview(exam.id, user.id);
+    } catch {
+        return (
+            <Alert variant="error">
+                Unable to load your review request.
+                Please refresh the page.
+            </Alert>
+        );
+    }
+
+    const canModify =
+        review?.status === 'pending';
+
+    const isEditing =
+        canModify &&
+        editingReviewId === review?.id;
+
+    function handleComplete(message: string) {
+        setEditingReviewId(null);
+        setNotice(message);
+        setError('');
+    }
+
+    function handleCancelRequest() {
+        if (!cancelReviewId) return;
+
+        try {
+            cancelReviewRequest(
+                cancelReviewId,
+                exam,
+                user
+            );
+
+            setEditingReviewId(null);
+
+            setNotice(
+                'Your review request has been cancelled successfully.'
+            );
+
+            setError('');
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to cancel your review request.'
+            );
+        } finally {
+            setCancelReviewId(null);
+        }
+    }
+
+    return (
+        <div className={styles.section}>
+            {notice && (
+                <Alert
+                    variant="success"
+                    onClose={() => setNotice('')}
+                >
+                    {notice}
+                </Alert>
+            )}
+
+            {error && (
+                <Alert
+                    variant="error"
+                    onClose={() => setError('')}
+                >
+                    {error}
+                </Alert>
+            )}
+
+            {review &&
+                editingReviewId === review.id &&
+                !canModify && (
+                    <Alert variant="warning">
+                        The teacher has started reviewing your
+                        request. It can no longer be modified.
+                    </Alert>
+                )}
+
+            {!review || isEditing ? (
+                <ReviewForm
+                    key={
+                        isEditing
+                            ? review!.id
+                            : `${exam.id}-${user.id}-new`
+                    }
+                    exam={exam}
+                    user={user}
+                    initialReview={
+                        isEditing
+                            ? review ?? undefined
+                            : undefined
+                    }
+                    onComplete={handleComplete}
+                    onCancelEdit={() =>
+                        setEditingReviewId(null)
+                    }
+                />
+            ) : (
+                <section
+                    className={styles.section}
+                    aria-labelledby="review-title"
+                >
+                    <header className={styles.heading}>
+                        <div>
+                            <h2 id="review-title">
+                                Your review request
+                            </h2>
+
+                            <p>
+                                Track the progress of your
+                                exam reassessment.
+                            </p>
+                        </div>
+
+                        <Badge variant={statusVariants[review.status]}>
+                            {getReviewStatusLabel(review.status)}
+                        </Badge>
+                    </header>
+
+                    <section className={styles.statusPanel}>
+                        <ReviewProgress
+                            status={review.status}
+                        />
+
+                        <div className={styles.statusMessage}>
+                            <p>
+                                {statusMessages[review.status]}
+                            </p>
+
+                            <span className={styles.date}>
+                                <Clock
+                                    size={15}
+                                    aria-hidden="true"
+                                />
+
+                                Submitted on{' '}
+                                {formatDate(review.submittedAt)}
+                            </span>
+                        </div>
+                    </section>
+
+                    {review.status === 'resolved' && (
+                        <ReviewOutcome
+                            key={review.id}
+                            exam={exam}
+                            user={user}
+                            review={review}
+                        />
+                    )}
+
+                    <section className={styles.requestDetails}>
+                        <h2>Request details</h2>
+
+                        <div className={styles.requestContent}>
+                            <div>
+                                <h3>Requested questions</h3>
+
+                                <div className={styles.requestedQuestions}>
+                                    {review.questionIds.map(id => {
+                                        const question =
+                                            exam.questions.find(
+                                                item => item.id === id
+                                            );
+
+                                        if (!question) return null;
+
+                                        return (
+                                            <div
+                                                key={id}
+                                                className={styles.requestedQuestion}
+                                            >
+                                                <Check
+                                                    size={17}
+                                                    aria-hidden="true"
+                                                />
+
+                                                <span>
+                                                    Question {
+                                                        exam.questions.indexOf(question) + 1
+                                                    } — {question.title}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3>Your justification</h3>
+
+                                <p className={styles.justification}>
+                                    {review.justification}
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {canModify && (
+                        <div className={styles.actions}>
+                            <span className={styles.selectionCount}>
+                                You can modify your request
+                                while it is pending.
+                            </span>
+
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    gap: 12,
+                                }}
+                            >
+                                <Button
+                                    variant="danger"
+                                    onClick={() => {
+                                        setNotice('');
+                                        setError('');
+                                        setCancelReviewId(review.id);
+                                    }}
+                                >
+                                    <X
+                                        size={17}
+                                        aria-hidden="true"
+                                    />
+
+                                    Cancel request
+                                </Button>
+
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        setNotice('');
+                                        setError('');
+                                        setEditingReviewId(review.id);
+                                    }}
+                                >
+                                    <Pencil
+                                        size={17}
+                                        aria-hidden="true"
+                                    />
+
+                                    Edit request
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {review.status === 'in-review' && (
+                        <Alert variant="info">
+                            The teacher has started reviewing your
+                            request. It can no longer be edited
+                            or cancelled.
+                        </Alert>
+                    )}
+
+                    {cancelReviewId === review.id && canModify && (
+                        <ConfirmModal
+                            options={{
+                                title: 'Cancel review request?',
+                                message:
+                                    'Your pending review request will be removed. You can submit a new request for this exam afterwards.',
+                                confirmLabel: 'Cancel request',
+                                cancelLabel: 'Keep request',
+                                variant: 'danger',
+                            }}
+                            onConfirm={handleCancelRequest}
+                            onCancel={() =>
+                                setCancelReviewId(null)
+                            }
+                        />
+                    )}
+                </section>
+            )}
+        </div>
     );
 }
 
