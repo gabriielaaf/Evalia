@@ -9,6 +9,7 @@ import { getNextMarkingTarget, getCorrectionPath, getExamWorkspacePath } from '.
 import type { CorrectionStatus } from '../../utils/correctionDrafts';
 import type { Exam, Question } from '../../types/exam';
 import Breadcrumbs from '../../layout/Breadcrumbs';
+import BackButton from '../../components/common/BackButton/BackButton';
 import Badge from '../../components/common/Badge/Badge';
 import Button from '../../components/common/Button/Button';
 import ProgressBar from '../../components/common/ProgressBar/ProgressBar';
@@ -363,6 +364,8 @@ function ExamDetails() {
 
     return (
         <div className={styles.page}>
+            <BackButton to="/teacher/exams" label="Back to my exams" />
+
             <Breadcrumbs
                 items={[
                     {

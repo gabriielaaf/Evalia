@@ -6,6 +6,7 @@ import { useExams } from '../../hooks/useExams';
 import { getTeacherReviewRequests, getReviewStatusLabel } from '../../utils/reviews';
 import type { ReviewStatus, ReviewRequest } from '../../types/review';
 import type { Exam } from '../../types/exam';
+import BackButton from '../../components/common/BackButton/BackButton';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
 import Button from '../../components/common/Button/Button';
@@ -220,6 +221,8 @@ function Reviews() {
 
     return (
         <div className={styles.page}>
+            <BackButton to="/teacher/exams" label="Back to my exams" />
+
             <header className={styles.heading}>
                 <h1>Review requests</h1>
 

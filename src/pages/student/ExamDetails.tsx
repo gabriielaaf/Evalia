@@ -19,6 +19,7 @@ import type {
 } from '../../types/exam';
 
 import Breadcrumbs from '../../layout/Breadcrumbs';
+import BackButton from '../../components/common/BackButton/BackButton';
 import Badge from '../../components/common/Badge/Badge';
 import Alert from '../../components/common/Alert/Alert';
 import EmptyState from '../../components/common/EmptyState/EmptyState';
@@ -433,6 +434,8 @@ function ExamDetails() {
 
     return (
         <div className={styles.page}>
+            <BackButton to="/student/exams" label="Back to my exams" />
+
             <Breadcrumbs
                 items={[
                     {

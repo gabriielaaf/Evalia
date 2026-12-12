@@ -14,7 +14,7 @@ function Logo({
     return (
         <div className={`${styles.logo} ${styles[size]} ${styles[variant]}`}>
             <img
-                src={`${import.meta.env.BASE_URL}evalia-mark.svg`}
+                src={`${import.meta.env.BASE_URL}evalia-mark.png`}
                 alt={showText ? '' : 'Evalia'}
                 className={styles.icon}
             />

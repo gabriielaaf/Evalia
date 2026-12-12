@@ -16,6 +16,7 @@ import {
     studentHelp,
 } from '../../data/help';
 
+import BackButton from '../../components/common/BackButton/BackButton';
 import EmptyState from '../../components/common/EmptyState/EmptyState';
 import Button from '../../components/common/Button/Button';
 
@@ -76,6 +77,8 @@ function Help() {
 
     return (
         <div className={styles.page}>
+            <BackButton />
+
             <header className={styles.heading}>
                 <h1>Help centre</h1>
 

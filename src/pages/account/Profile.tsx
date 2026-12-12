@@ -3,6 +3,7 @@ import { ArrowRight, KeyRound } from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth';
 
+import BackButton from '../../components/common/BackButton/BackButton';
 import Badge from '../../components/common/Badge/Badge';
 
 import styles from './Account.module.css';
@@ -17,6 +18,8 @@ function Profile() {
 
     return (
         <div className={styles.page}>
+            <BackButton />
+
             <header className={styles.heading}>
                 <h1>My profile</h1>
 
